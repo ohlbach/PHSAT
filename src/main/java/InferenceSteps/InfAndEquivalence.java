@@ -1,0 +1,20 @@
+package InferenceSteps;
+
+import Datastructures.Symboltable;
+
+public class InfAndEquivalence extends InferenceStep {
+    @Override
+    public String title() {
+        return "";
+    }
+
+    @Override
+    public String rule() {
+        return "";
+    }
+
+    @Override
+    public String toString(Symboltable symboltable) {
+        return "";
+    }
+}

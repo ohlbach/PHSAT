@@ -11,7 +11,7 @@ import Management.GlobalParameters;
 import Management.Monitor.Monitor;
 import Management.Parameters;
 import Management.ProblemSupervisor;
-import Solvers.Backtracker.BacktrackerAlt;
+import Solvers.Backtracker.BacktrackerGanzAlt;
 import Solvers.Normalizer.Normalizer;
 import Solvers.ResolutionOld.Resolution;
 import Solvers.Walker.Walker;
@@ -36,7 +36,7 @@ public abstract class Solver {
     public static ArrayList<Class> solverClasses = new ArrayList<>();
     static{
         solverClasses.add(Solvers.Walker.Walker.class);
-        solverClasses.add(BacktrackerAlt.class);
+        solverClasses.add(BacktrackerGanzAlt.class);
     }
 
     /** checks if the name is a solver name
@@ -59,7 +59,7 @@ public abstract class Solver {
         return switch (solverName.toLowerCase()) {
             case "resolution"  -> Resolution.class;
             case "walker"      -> Walker.class;
-            case "backtracker" -> BacktrackerAlt.class;
+            case "backtracker" -> BacktrackerGanzAlt.class;
             default -> null;};}
 
 

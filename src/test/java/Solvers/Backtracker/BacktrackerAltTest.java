@@ -42,7 +42,7 @@ public class BacktrackerAltTest extends TestCase {
 
         public void testInitializePredicateSequenceRandomly() {
         System.out.println("initializePredicateSequenceRandomly");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1,1,0,1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1,1,0,1);
         int predicates = 10;
         backtracker.predicates = predicates;
         backtracker.predicateSequence = new int[predicates+1];
@@ -60,7 +60,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testInitializePredicateSequence() {
         System.out.println("initializePredicateSequence");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1,1,-1,1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1,1,-1,1);
         int predicates = 10;
         backtracker.predicates = predicates;
         backtracker.predicateSequence = new int[predicates+1];
@@ -100,7 +100,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testLocalModel() throws Result {
         System.out.println("localModel");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1,1,-1,1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1,1,-1,1);
         int predicates = 5;
         backtracker.predicates = predicates;
         backtracker.trackReasoning = false;
@@ -118,7 +118,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testFindNextPredicateIndex() throws Result {
         System.out.println("findNextPrediateIndex");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1,1,-1,1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1,1,-1,1);
         int predicates = 10;
         backtracker.predicates = predicates;
         backtracker.predicateSequence = new int[predicates+1];
@@ -140,7 +140,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testJoinUsedClauses() throws Result {
         System.out.println("joinUsedClauses");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1, 1, -1, 1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1, 1, -1, 1);
         int predicates = 10;
         backtracker.globalModel = new Model(predicates);
         backtracker.globalModel.add(null,3,-4);
@@ -162,7 +162,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testCompatibleLocally() throws Result {
         System.out.println("compatibleLocally");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1,1,-1,1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1,1,-1,1);
         int predicates = 10;
         backtracker.predicates = predicates;
         backtracker.globalModel = new Model(predicates);
@@ -184,7 +184,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testVerifyTrueLiteral() throws Result {
         System.out.println("verifyTrueLiteral");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1,1,-1,1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1,1,-1,1);
         int predicates = 10;
         backtracker.predicates = predicates;
         backtracker.globalModel = new Model(predicates);
@@ -210,7 +210,7 @@ public class BacktrackerAltTest extends TestCase {
         backtracker.makeLocallyTrue(-8);
         assertTrue(backtracker.verifyTrueLiteral(c5, 9, false));}
 
-        static class Backtracker1 extends BacktrackerAlt {
+        static class Backtracker1 extends BacktrackerGanzAlt {
 
         /**
          * constructs a new Backtracker.
@@ -318,7 +318,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testDependencies() throws Result {
         System.out.println("dependencies");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1, 1, -1, 1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1, 1, -1, 1);
         int predicates = 5;
         backtracker.predicates = predicates;
         backtracker.predicateSequence = new int[predicates + 1];
@@ -401,7 +401,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testRemoveSelectedTrueLiteral() throws Result {
         System.out.println("removeSelectedTrueLiteral");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1, 1, -1, 1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1, 1, -1, 1);
         backtracker.statistics = new StatisticsBacktracker("Test");
         int predicates = 10;
         backtracker.predicates = predicates;
@@ -444,7 +444,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testRemoveSelectedFalseLiteral() throws Result {
         System.out.println("removeSelectedFalseLiteral");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1, 1, -1, 1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1, 1, -1, 1);
         backtracker.statistics = new StatisticsBacktracker("Test");
         int predicates = 10;
         backtracker.predicates = predicates;
@@ -470,7 +470,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testRemoveDerivedTrueLiteral() throws Result {
         System.out.println("removeDerivedTrue");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1, 1, -1, 1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1, 1, -1, 1);
         backtracker.statistics = new StatisticsBacktracker("Test");
         int predicates = 10;
         backtracker.predicates = predicates;
@@ -489,7 +489,7 @@ public class BacktrackerAltTest extends TestCase {
 
     public void testRemoveDerivedFalseLiteral() throws Result {
         System.out.println("removeDerivedFalse");
-        BacktrackerAlt backtracker = new BacktrackerAlt(1, 1, -1, 1);
+        BacktrackerGanzAlt backtracker = new BacktrackerGanzAlt(1, 1, -1, 1);
         backtracker.statistics = new StatisticsBacktracker("Test");
         int predicates = 10;
         backtracker.predicates = predicates;

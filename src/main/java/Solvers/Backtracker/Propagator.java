@@ -24,7 +24,7 @@ public class Propagator extends Thread {
     private final PropagatorPool propagatorPool;
 
     /** the backtracker which submitted the job. */
-    BacktrackerAlt backtracker;
+    BacktrackerGanzAlt backtracker;
 
     /**  the literal submitted by the job. */
     private int literal = 0;
@@ -46,7 +46,7 @@ public class Propagator extends Thread {
     public void run() {
         try {
             while (true) {
-                backtracker = (BacktrackerAlt)queue.take();
+                backtracker = (BacktrackerGanzAlt)queue.take();
                 literal = (Integer)queue.take();
                 isActive = true;
                 backtracker.propagateInThread(literal);
@@ -60,7 +60,7 @@ public class Propagator extends Thread {
      * @param backtracker the backtracker which submitted the job.
      * @param literal the literal to propagateInThread.
      */
-    public void newPropagateJob(BacktrackerAlt backtracker, int literal) {
+    public void newPropagateJob(BacktrackerGanzAlt backtracker, int literal) {
          this.backtracker = backtracker;
          this.literal = literal;
          queue.add(backtracker); queue.add(literal);}
