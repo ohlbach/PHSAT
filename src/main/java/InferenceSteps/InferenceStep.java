@@ -37,8 +37,9 @@ public abstract class InferenceStep {
      *
      * @return a description of the inference step
      */
-    public abstract String rule();
+    public  String rule() {return rule(null);};
 
+    public abstract String rule(Symboltable symboltable);
 
     /** returns the inference step as string
      *

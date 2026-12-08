@@ -26,8 +26,8 @@ public class InfAndPropagator extends InferenceStep{
         return  propagator.isEquivalence() ? "Equivalence" : "And-Gate";}
 
     @Override
-    public String rule() {
-        return propagator.toString();
+    public String rule(Symboltable symboltable) {
+        return "Application of equivalence " +propagator.toString(symboltable);
     }
 
     @Override

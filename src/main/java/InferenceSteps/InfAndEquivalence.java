@@ -14,6 +14,11 @@ public class InfAndEquivalence extends InferenceStep {
     }
 
     @Override
+    public String rule(Symboltable symboltable) {
+        return "";
+    }
+
+    @Override
     public String toString(Symboltable symboltable) {
         return "";
     }

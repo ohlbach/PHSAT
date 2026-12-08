@@ -24,17 +24,15 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
  * Any attempted propagation that conflicts with the current model produces a
  * {@link ContradictoryTruths} result. Non-conflicting derived literals are written to the
  * associated {@link ModelStack} and appended to the provided list of newly true literals.
- *
+ * <br>
  * The instance assumes that the literal passed to propagation has already been made true
  * in the model stack.
  */
-public class AndPropagator implements TruthPropagator{
+public class AndPropagator extends TruthPropagator{
 
-    private int predicate;
-    private int[] andLiterals;
-    private ModelStack modelStack;
-    private InfAndEquivalence andEquivalence;
-    private boolean trackReasoning;
+    private final int predicate;
+    private final int[] andLiterals;
+
     /**
      * Creates a propagator for an equivalence between a predicate and a
      * conjunction of literals.
@@ -57,11 +55,9 @@ public class AndPropagator implements TruthPropagator{
     public AndPropagator(int predicate, int[] andLiterals, ModelStack modelStack,
                          InfAndEquivalence andEquivalence, boolean trackReasoning) {
         assert predicate > 0;
+        super(modelStack, trackReasoning, andEquivalence);
         this.predicate = predicate;
         this.andLiterals = andLiterals;
-        this.modelStack = modelStack;
-        this.andEquivalence = andEquivalence;
-        this.trackReasoning = trackReasoning;
         modelStack.addTruthPropagator(predicate,this);
         for(int literal : andLiterals) modelStack.addTruthPropagator(literal,this);
         }
@@ -212,11 +208,6 @@ public class AndPropagator implements TruthPropagator{
             st.append(" & ").append(Symboltable.toString(andLiterals[i],symboltable));}
         return st.toString();}
 
-    /**
-     * Returns a string representation of this equivalence.
-     *
-     * @return the string representation of this equivalence.
-     */
-    public String toString() {
-        return toString(null);}
+
+
 }
