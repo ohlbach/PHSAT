@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 public class OrPropagator extends TruthPropagator {
 
-    private final int predicate;
     private final int[] orLiterals;
 
 
@@ -15,8 +14,7 @@ public class OrPropagator extends TruthPropagator {
                         InfOrEquivalence orEquivalence, boolean trackReasoning) {
         assert predicate > 0;
         assert orLiterals.length > 1;  // otherwise it is just an equivalence p = q
-        super(modelStack, trackReasoning,orEquivalence);
-        this.predicate = predicate;
+        super(predicate,modelStack, trackReasoning,orEquivalence);
         this.orLiterals = orLiterals;
         modelStack.addTruthPropagator(predicate,this);
         for(int literal : orLiterals) modelStack.addTruthPropagator(literal,this);
@@ -48,42 +46,25 @@ public class OrPropagator extends TruthPropagator {
             trueLiterals.add(-lit);}
         return 0;}
 
-    protected int propagatePosLeft(IntArrayList trueLiterals) {
+    protected int propagateLeft(IntArrayList trueLiterals) {
         for(int lit : orLiterals) { // one of them is true.
             if(modelStack.isTrue(lit)) {
-                if(modelStack.isFalse(predicate)) return predicate; // should be true
+                if(modelStack.isFalse(predicate)) return -predicate; // should be true
                 if(modelStack.isTrue(predicate)) return 0;
                 modelStack.makeTrue(predicate,
                         trackReasoning ? new InfOrPropagator(lit, predicate,this) : null);
-                trueLiterals.add(predicate);}}
-        return 0;}
-
-    protected int propagateNegLeft(IntArrayList trueLiterals) {
-        for(int lit : orLiterals) { // one of them is false.
-            if(modelStack.isTrue(lit)) {
-                if(modelStack.isFalse(predicate)) return predicate; // should be true
-                if(modelStack.isTrue(predicate)) return 0;
-                modelStack.makeTrue(predicate,
-                        trackReasoning ? new InfOrPropagator(lit, predicate,this) : null);
-                trueLiterals.add(predicate);}}
-        // all literals are false.
-        if(modelStack.isTrue(predicate)) return predicate; // contradiction
-        modelStack.makeTrue(-predicate,
-                trackReasoning ? new InfOrPropagator(orLiterals[0], -predicate,this) : null);
-        trueLiterals.add(-predicate);
+                trueLiterals.add(predicate);
+                break;}
+            if(modelStack.isFalse(lit)) {
+                if(modelStack.isTrue(predicate)) return predicate; // should be true
+                if(modelStack.isFalse(predicate)) return 0;
+                modelStack.makeTrue(-predicate,
+                        trackReasoning ? new InfOrPropagator(lit, -predicate,this) : null);
+                trueLiterals.add(-predicate);
+                break;}}
         return 0;}
 
 
-    @Override
-    public int propagateTruth(int trueLiteral, IntArrayList trueLiterals) {
-        assert(modelStack.isTrue(trueLiteral));
-        if(trueLiteral == predicate) return propagatePosRight(trueLiterals);
-        if(trueLiteral == -predicate) return propagateNegRight(trueLiterals);
-        for(int lit : orLiterals) {
-            if(trueLiteral == lit)  return propagatePosLeft(trueLiterals);
-            if(trueLiteral == -lit)  return propagateNegLeft(trueLiterals);}
-        return 0;
-    }
 
     /**
      * Returns a string representation of this equivalence using the specified symbol table

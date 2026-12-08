@@ -8,18 +8,26 @@ public abstract class TruthPropagator {
     final ModelStack modelStack;
     final boolean trackReasoning;
     final InferenceStep sourceStep;
+    final int predicate;
 
-    public TruthPropagator(ModelStack modelStack, boolean trackReasoning, InferenceStep sourceStep) {
+    public TruthPropagator(int predicate, ModelStack modelStack, boolean trackReasoning, InferenceStep sourceStep) {
+        this.predicate = predicate;
         this.modelStack = modelStack;
         this.trackReasoning = trackReasoning;
         this.sourceStep = sourceStep;
+        modelStack.addTruthPropagator(predicate,this);
     }
     protected abstract int propagatePosRight(IntArrayList trueLiterals);
     protected abstract int propagateNegRight(IntArrayList trueLiterals);
-    protected abstract int propagatePosLeft(IntArrayList trueLiterals);
-    protected abstract int propagateNegLeft(IntArrayList trueLiterals);
-    public abstract int propagateTruth(int literal, IntArrayList trueLiterals);
+    protected abstract int propagateLeft(IntArrayList trueLiterals);
 
+
+    public int propagateTruth(int trueLiteral, IntArrayList trueLiterals) {
+        assert(modelStack.isTrue(trueLiteral));
+        if(trueLiteral == predicate) return propagatePosRight(trueLiterals);
+        if(trueLiteral == -predicate) return propagateNegRight(trueLiterals);
+        return propagateLeft(trueLiterals);
+    }
     public abstract String toString(Symboltable symboltable);
 
     /**

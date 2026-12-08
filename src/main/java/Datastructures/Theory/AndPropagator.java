@@ -30,8 +30,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
  */
 public class AndPropagator extends TruthPropagator{
 
-    private final int predicate;
-    private final int[] andLiterals;
+   private final int[] andLiterals;
 
     /**
      * Creates a propagator for an equivalence between a predicate and a
@@ -55,10 +54,8 @@ public class AndPropagator extends TruthPropagator{
     public AndPropagator(int predicate, int[] andLiterals, ModelStack modelStack,
                          InfAndEquivalence andEquivalence, boolean trackReasoning) {
         assert predicate > 0;
-        super(modelStack, trackReasoning, andEquivalence);
-        this.predicate = predicate;
+        super(predicate,modelStack, trackReasoning, andEquivalence);
         this.andLiterals = andLiterals;
-        modelStack.addTruthPropagator(predicate,this);
         for(int literal : andLiterals) modelStack.addTruthPropagator(literal,this);
         }
 
@@ -139,10 +136,9 @@ public class AndPropagator extends TruthPropagator{
      * @param trueLiterals the list to which the predicate is added when it is newly propagated as true
      * @return the predicate if it is false and therefore conflicts with the true conjunction, or 0 if no conflict occurs
      */
-    protected int propagatePosLeft(IntArrayList trueLiterals) {
+    protected int propagateLeft(IntArrayList trueLiterals) {
         for(int lit : andLiterals) {
-            if(modelStack.isTrue(lit)) continue;
-            else return 0;} // not enough true literals.
+            if(!modelStack.isTrue(lit)) return 0;} // not enough true literals.
         if(modelStack.isTrue(predicate)) return 0; //stops loops
         if(modelStack.isFalse(predicate)) return predicate; // conflict: should be true.
         modelStack.makeTrue(predicate,
@@ -150,48 +146,7 @@ public class AndPropagator extends TruthPropagator{
         trueLiterals.add(predicate);
         return 0;}
 
-    /**
-     * Propagates falsity from the conjunction literals to the positive predicate.
-     * If all literals in the conjunction are false, the predicate must also be false.
-     * If the predicate is unassigned, its negation is made true and added to the
-     * supplied list of propagated literals. If the predicate is already true, the
-     * negated predicate is returned to indicate a conflict. If at least one
-     * conjunction literal is not false, no propagation is performed.
-     *
-     * @param trueLiterals the list to which the negated predicate is added when it is newly propagated as true
-     * @return the negated predicate if the predicate is true and therefore conflicts with the false conjunction literals, or 0 if no conflict occurs
-     */
-    protected int propagateNegLeft(IntArrayList trueLiterals) {
-        for(int lit : andLiterals) {
-            if(modelStack.isFalse(lit)) continue;
-            else return 0;} // not enough false literals.
-        if(modelStack.isFalse(predicate)) return 0; //stops loops
-        if(modelStack.isTrue(predicate)) return -predicate; // conflict: should be false.
-        modelStack.makeTrue(-predicate,
-                trackReasoning ? new InfAndPropagator(andLiterals, -predicate,this) : null);
-        trueLiterals.add(-predicate);
-        return 0;}
 
-    /**
-     * Propagates consequences of an already true literal handled by this propagator.
-     * Depending on whether the literal is the predicate, the negated predicate, a
-     * conjunction literal, or a negated conjunction literal, the corresponding
-     * propagation routine is invoked. Newly inferred true literals are added to the
-     * supplied list.
-     *
-     * @param trueLiteral the literal that is known to be true and from which propagation starts
-     * @param trueLiterals the list to which newly propagated true literals are added
-     * @return a conflicting literal if propagation detects a conflict, or 0 if propagation succeeds or the literal is not handled by this propagator
-     */
-    public int propagateTruth(int trueLiteral, IntArrayList trueLiterals) {
-        assert(modelStack.isTrue(trueLiteral));
-        if(trueLiteral == predicate) return propagatePosRight(trueLiterals);
-        if(trueLiteral == -predicate) return propagateNegRight(trueLiterals);
-        for(int lit : andLiterals) {
-            if(trueLiteral == lit)  return propagatePosLeft(trueLiterals);
-            if(trueLiteral == -lit)  return propagateNegLeft(trueLiterals);}
-        return 0;
-    }
 
     /**
      * Returns a string representation of this equivalence using the specified symbol table
