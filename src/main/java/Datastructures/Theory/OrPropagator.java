@@ -24,6 +24,8 @@ public class OrPropagator extends TruthPropagator {
         assert(modelStack.isTrue(predicate));
         int unassigned = 0;
         for(int lit : orLiterals) {
+            if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
+                if(checkByPropagators(lit,trueLiterals) != 0) return predicate;}
             if(modelStack.isTrue(lit)) return 0; // one true literal is enough
             if(modelStack.isFalse(lit)) continue;
             if(unassigned != 0) return 0;
@@ -48,19 +50,15 @@ public class OrPropagator extends TruthPropagator {
 
     protected int propagateLeft(IntArrayList trueLiterals) {
         for(int lit : orLiterals) { // one of them is true.
+            if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
+                if(checkByPropagators(lit,trueLiterals) != 0) return predicate;};
+
             if(modelStack.isTrue(lit)) {
                 if(modelStack.isFalse(predicate)) return -predicate; // should be true
                 if(modelStack.isTrue(predicate)) return 0;
                 modelStack.makeTrue(predicate,
                         trackReasoning ? new InfOrPropagator(lit, predicate,this) : null);
                 trueLiterals.add(predicate);
-                break;}
-            if(modelStack.isFalse(lit)) {
-                if(modelStack.isTrue(predicate)) return predicate; // should be true
-                if(modelStack.isFalse(predicate)) return 0;
-                modelStack.makeTrue(-predicate,
-                        trackReasoning ? new InfOrPropagator(lit, -predicate,this) : null);
-                trueLiterals.add(-predicate);
                 break;}}
         return 0;}
 

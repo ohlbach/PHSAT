@@ -79,6 +79,7 @@ public class ModelStack {
     public boolean isFalse(int literal) {
         return literal > 0 ? read(literal) == 2 : read(-literal) == 3;}
 
+
     public boolean isUndefined (int literal) {
         return literal > 0 ? read(literal) < 2 : read(-literal) < 2;}
 
@@ -99,8 +100,17 @@ public class ModelStack {
     public void addTruthPropagator(int literal, TruthPropagator truthPropagator) {
         truthPropagators.put(Math.abs(literal), truthPropagator);
     }
+
+    public boolean hasTruthPropagator(int literal) {
+        return false;
+    }
+
+    public InferenceStep getInferenceStep(int literal) {return null;}
+
     private void propagateTruth(int literal, IntArrayList trueLiterals) {
         TruthPropagator truthPropagator = truthPropagators.get(Math.abs(literal));
         if(truthPropagator != null) truthPropagator.propagateTruth(literal,trueLiterals);
     }
+
+
 }

@@ -113,6 +113,8 @@ public class AndPropagator extends TruthPropagator{
         assert(modelStack.isFalse(predicate));
         int unassigned = 0;
         for(int lit : andLiterals) {
+            if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
+                if(checkByPropagators(lit,trueLiterals) != 0) return predicate;}
             if(modelStack.isFalse(lit)) return 0;
             if(modelStack.isTrue(lit)) continue;
             if(unassigned != 0) return 0; // at least two unassigned literals. No decision can be made.
@@ -138,6 +140,8 @@ public class AndPropagator extends TruthPropagator{
      */
     protected int propagateLeft(IntArrayList trueLiterals) {
         for(int lit : andLiterals) {
+            if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
+                if(checkByPropagators(lit,trueLiterals) != 0) return predicate;}
             if(!modelStack.isTrue(lit)) return 0;} // not enough true literals.
         if(modelStack.isTrue(predicate)) return 0; //stops loops
         if(modelStack.isFalse(predicate)) return predicate; // conflict: should be true.

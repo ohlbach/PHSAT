@@ -1,111 +1,180 @@
 package Datastructures.Theory;
 
 import Datastructures.Symboltable;
+import InferenceSteps.Conflict;
 import InferenceSteps.InfAndEquivalence;
-import InferenceSteps.InfXorPropagator;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
+import java.util.function.Consumer;
+
+/**
+ * Propagates truth assignments for a predicate defined as the exclusive disjunction
+ * of two operand literals.
+ *
+ * The represented constraint is that the predicate is true exactly when one, and
+ * only one, of the two operand literals is true. When the predicate or either
+ * operand becomes assigned, this propagator derives any logically forced
+ * assignments for the remaining literals and reports conflicts when the current
+ * model state violates the XOR relation.
+ *
+ * The propagator supports propagation in both directions. A known predicate value
+ * can force one operand from the other, and known operand values can force the
+ * predicate. When reasoning tracking is enabled, inferred assignments are
+ * accompanied by XOR-specific inference objects so that the derivation can be
+ * explained later.
+ *
+ * Conflicts are reported when the predicate value is incompatible with the
+ * current truth values of the operand literals, or when delegated propagation
+ * through dependent truth propagators detects an inconsistency.
+ */
 public class XorPropagator extends TruthPropagator{
-    private final int literal1;
-    private final int literal2;
+    protected final int literal1;
+    protected final int literal2;
 
     public XorPropagator(int predicate, int literal1, int literal2, ModelStack modelStack,
-                         InfAndEquivalence andEquivalence, boolean trackReasoning) {
+                         InfAndEquivalence andEquivalence, boolean trackReasoning,
+                         Consumer<String> monitor, Symboltable symboltable) {
         assert predicate > 0;
-        super(predicate,modelStack, trackReasoning, andEquivalence);
+        super(predicate,modelStack, trackReasoning, andEquivalence,monitor,symboltable);
         this.literal1 = literal1;
         this.literal2 = literal2;
         modelStack.addTruthPropagator(literal1,this);
         modelStack.addTruthPropagator(literal2,this);
     }
     @Override
-    protected int propagatePosRight(IntArrayList trueLiterals) {
+    protected Conflict propagatePosRight(IntArrayList trueLiterals) {
         assert modelStack.isTrue(predicate);
+        Conflict conflict = checkLiterals(trueLiterals);
+        if(conflict != null) return conflict;
         if(modelStack.isTrue(literal1)) {
-            if(modelStack.isTrue(literal2)) return literal1;
-            if(modelStack.isFalse(literal2)) return 0;
+            if(modelStack.isTrue(literal2))
+                return new ConfPropagator(true, true,true,this);
+            if(modelStack.isFalse(literal2)) return null;
             modelStack.makeTrue(-literal2,
-                    trackReasoning ? new InfXorPropagator(predicate, -literal2,this) : null);
+                    trackReasoning ? new InfXorPropagator(true, true,false, -literal2,this) : null);
             trueLiterals.add(-literal2);
-            return 0;}
+            return null;}
         if(modelStack.isTrue(literal2)) {
-            if(modelStack.isTrue(literal1)) return literal2;
-            if(modelStack.isFalse(literal1)) return 0;
+            if(modelStack.isTrue(literal1))
+                return new ConfPropagator(true, true,true,this);
+            if(modelStack.isFalse(literal1)) return null;
             modelStack.makeTrue(-literal1,
-                    trackReasoning ? new InfXorPropagator(predicate, -literal1,this) : null);
+                    trackReasoning ? new InfXorPropagator(true, false,true, -literal1,this) : null);
             trueLiterals.add(-literal1);
-        return 0;}
+            return null;}
         if(modelStack.isFalse(literal1)) {
-            if(modelStack.isFalse(literal2)) return literal1;
-            if(modelStack.isTrue(literal2)) return 0;
+            if(modelStack.isFalse(literal2))
+                return new ConfPropagator(true, false,false,this);
+            if(modelStack.isTrue(literal2)) return null;
             modelStack.makeTrue(literal2,
-                    trackReasoning ? new InfXorPropagator(predicate, literal2,this) : null);
+                    trackReasoning ? new InfXorPropagator(true, false,true, literal2,this) : null);
             trueLiterals.add(literal2);
-            return 0;}
+            return null;}
         if(modelStack.isFalse(literal2)) {
-            if(modelStack.isFalse(literal1)) return literal1;
-            if(modelStack.isTrue(literal1)) return 0;
+            if(modelStack.isFalse(literal1))
+                return new ConfPropagator(true, false,false,this);
+            if(modelStack.isTrue(literal1)) return null;
             modelStack.makeTrue(literal1,
-                    trackReasoning ? new InfXorPropagator(predicate, literal1,this) : null);
+                    trackReasoning ? new InfXorPropagator(true, true,false, literal1,this) : null);
             trueLiterals.add(literal1);
-            return 0;}
-        return 0;}
+            return null;}
+        return null;}
 
     @Override
-    protected int propagateNegRight(IntArrayList trueLiterals) {
+    protected Conflict propagateNegRight(IntArrayList trueLiterals) {
         assert modelStack.isFalse(predicate);
-        if(modelStack.isTrue(literal1)) {
-            if(modelStack.isFalse(literal2)) return literal1;
-            if(modelStack.isTrue(literal2)) return 0;
+        Conflict conflict = checkLiterals(trueLiterals);
+        if(conflict != null) return conflict;
+        if(modelStack.isTrue(literal1)) { // false = true xor true is required
+            if(modelStack.isFalse(literal2))
+                return new ConfPropagator(false, true,false,this);
+            if(modelStack.isTrue(literal2)) return null;
             modelStack.makeTrue(literal2,
-                    trackReasoning ? new InfXorPropagator(predicate, literal2,this) : null);
+                    trackReasoning ? new InfXorPropagator(false, true,true, literal2,this) : null);
             trueLiterals.add(literal2);
-            return 0;}
-        if(modelStack.isTrue(literal2)) {
-            if(modelStack.isFalse(literal1)) return literal2;
-            if(modelStack.isTrue(literal1)) return 0;
+            return null;}
+        if(modelStack.isTrue(literal2)) { // false = true xor true is required
+            if(modelStack.isFalse(literal1))
+                return new ConfPropagator(false, false,true,this);
+            if(modelStack.isTrue(literal1)) return null;
             modelStack.makeTrue(literal1,
-                    trackReasoning ? new InfXorPropagator(predicate, literal1,this) : null);
+                    trackReasoning ? new InfXorPropagator(false, true,true, literal1,this) : null);
             trueLiterals.add(literal1);
-            return 0;}
+            return null;}
         if(modelStack.isFalse(literal1)) {
-            if(modelStack.isTrue(literal2)) return literal1;
-            if(modelStack.isFalse(literal2)) return 0;
+            if(modelStack.isTrue(literal2))
+                return new ConfPropagator(false, false,true,this);
+            if(modelStack.isFalse(literal2)) return null;
             modelStack.makeTrue(-literal2,
-                    trackReasoning ? new InfXorPropagator(predicate, -literal2,this) : null);
+                    trackReasoning ? new InfXorPropagator(false, false,false, -literal2,this) : null);
             trueLiterals.add(-literal2);
-            return 0;}
+            return null;}
         if(modelStack.isFalse(literal2)) {
-            if(modelStack.isTrue(literal1)) return literal1;
-            if(modelStack.isFalse(literal1)) return 0;
+            if(modelStack.isTrue(literal1))
+                return new ConfPropagator(false, true,false,this);
+            if(modelStack.isFalse(literal1)) return null;
             modelStack.makeTrue(-literal1,
-                    trackReasoning ? new InfXorPropagator(predicate, -literal1,this) : null);
+                    trackReasoning ? new InfXorPropagator(false, false,false, -literal1,this) : null);
             trueLiterals.add(-literal1);
-            return 0;}
-        return 0;}
+            return null;}
+        return null;}
 
-    protected int propagateLeft(IntArrayList trueLiterals) {
-        if((modelStack.isTrue(literal1) & modelStack.isFalse(literal2)) ||
-                (modelStack.isFalse(literal1) & modelStack.isTrue(literal2))) {
-            if(modelStack.isTrue(predicate)) return 0;
-            if(modelStack.isFalse(predicate)) return -predicate;
+    protected Conflict propagateLeft(IntArrayList trueLiterals) {
+        Conflict conflict = checkLiterals(trueLiterals); // may derive new true literals
+        if(conflict != null) return conflict;
+        if((modelStack.isTrue(literal1) & modelStack.isFalse(literal2)) ||      // true xor false
+                (modelStack.isFalse(literal1) & modelStack.isTrue(literal2))) { // false xor true
+            if(modelStack.isTrue(predicate)) return null;                       // yields true
+            if(modelStack.isFalse(predicate))                                   // can't be
+                return new ConfPropagator(false, modelStack.isTrue(literal1),modelStack.isTrue(literal2),this);
             modelStack.makeTrue(predicate,
-                    trackReasoning ? new InfXorPropagator(literal1, predicate,this) : null);
+                    trackReasoning ? new InfXorPropagator(true,modelStack.isTrue(literal1),modelStack.isTrue(literal2), predicate,this) : null);
             trueLiterals.add(predicate);}
-        if((modelStack.isTrue(literal1) & modelStack.isTrue(literal2)) ||
-                (modelStack.isFalse(literal1) & modelStack.isFalse(literal2))) {
-            if(modelStack.isFalse(predicate)) return 0;
-            if(modelStack.isTrue(predicate)) return predicate;
+        if((modelStack.isTrue(literal1) & modelStack.isTrue(literal2)) ||       // true xor true
+                (modelStack.isFalse(literal1) & modelStack.isFalse(literal2))) {// false xor false
+            if(modelStack.isFalse(predicate)) return null;                      // yields false
+            if(modelStack.isTrue(predicate))                                    // can't be
+                return new ConfPropagator(false, modelStack.isTrue(literal1),modelStack.isTrue(literal2),this);
             modelStack.makeTrue(-predicate,
-                    trackReasoning ? new InfXorPropagator(literal1, -predicate,this) : null);
+                    trackReasoning ? new InfXorPropagator(false,modelStack.isTrue(literal1),modelStack.isTrue(literal2), -predicate,this) : null);
             trueLiterals.add(-predicate);}
-        return 0;}
+        return null;}  // no decision possible
 
+    /**
+     * Checks the configured XOR operand literals for additional propagation opportunities.
+     * For each operand literal that is currently undefined and has an associated truth
+     * propagator, this method delegates to the propagator-based check. If that check
+     * detects a conflict, the conflict is returned immediately. Any literals inferred
+     * during the check are added to the supplied collection.
+     * <br>
+     * Example: p == q xor r, q == s, s == r<br>
+     * When p and r are true, q must be false. But then r must also be false, which is a conflict.
+     * Therefore, a choice p = true must be revised.
+     *
+     * @param trueLiterals the collection to which newly inferred true literals are added
+     * @return the detected conflict, or {@code null} if no conflict is found
+     */
+    private Conflict checkLiterals(IntArrayList trueLiterals) {
+        if(modelStack.isUndefined(literal1) && modelStack.hasTruthPropagator(literal1)) {
+            Conflict conflict = checkByPropagators(literal1,trueLiterals);
+            if(conflict != null) return conflict;}
+        if(modelStack.isUndefined(literal2) && modelStack.hasTruthPropagator(literal2)) {
+            Conflict conflict = checkByPropagators(literal2,trueLiterals);
+            if(conflict != null) return conflict;}
+        return null;}
 
-
-
+    /**
+     * Returns a string representation of this expression using the specified symbol table
+     * to resolve the predicate and literal values.<br>
+     * Example: "p == x xor y"
+     *
+     * @param symboltable the symbol table used to convert the predicate and literals to strings
+     * @return a string representation of the predicate equality with the XOR of the two literals
+     */
     @Override
     public String toString(Symboltable symboltable) {
-        return "";
-    }
+        return Symboltable.toString(predicate,symboltable) + " == " +
+                Symboltable.toString(literal1,symboltable) + " ⊕ " +
+                Symboltable.toString(literal2,symboltable)
+                ;}
 }

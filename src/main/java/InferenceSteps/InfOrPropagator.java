@@ -13,6 +13,7 @@ public class InfOrPropagator  extends InferenceStep {
         this.oldTrueLiteral = oldTrueLiteral;
         this.newTrueLiteral = newTrueLiteral;
         this.propagator = propagator;
+        propagator.monitor.add(toString(propagator.symboltable));
     }
 
     @Override
