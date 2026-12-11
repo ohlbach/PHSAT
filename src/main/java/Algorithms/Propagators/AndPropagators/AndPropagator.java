@@ -3,38 +3,37 @@ package Algorithms.Propagators.AndPropagators;
 import Algorithms.Propagators.ConfPropagator;
 import Algorithms.Propagators.InfPropagator;
 import Algorithms.Propagators.TruthPropagator;
-import Datastructures.Results.ContradictoryTruths;
 import Datastructures.Symboltable;
 import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-
 import java.util.function.Consumer;
+import static InferenceSteps.Conflict.CONFLICT;
 
 /**
- * Propagates truth assignments for an AND-style equivalence between a controlling literal
- * and a set of component literals.<br>
+ * Propagates truth assignments for an AND-style equivalence between a predicate
+ * and a set of component literals (and-gate).<br>
  * Examples:  p == q  (equivalence)<br>
  * p = q &amp; r  (conjunction)<br>
- *
+ * The left-side predicate must be positive.
+ * <br>
  * The propagator reacts to newly assigned true literals and derives additional assignments
  * according to the stored relationship:
- * If the controlling literal is true, each component literal is forced true.
- * If the negation of the controlling literal is true, each component literal is forced false.
- * If a component literal becomes true and all component literals are true, the controlling
- * literal is forced true.
- * If a component literal becomes false and all component literals are false, the controlling
- * literal is forced false.
+ * If the predicate is true, each component literal is forced true.
+ * If the predicate is false, at least one component literal must be false.
+ * If all but one of the component literals are true, the remaining literal is forced false.
+ * <br>
+ * If all component literals are true, the predicate is forced true.
+ * If at least one component literal is false, the predicate is forced false.
  * <br>
  * Any attempted propagation that conflicts with the current model produces a
- * {@link ContradictoryTruths} result. Non-conflicting derived literals are written to the
+ * {@link Conflict} result. Non-conflicting derived literals are written to the
  * associated {@link ModelStack} and appended to the provided list of newly true literals.
  * <br>
- * The instance assumes that the literal passed to propagation has already been made true
- * in the model stack.
  */
 public class AndPropagator extends TruthPropagator {
 
+    /** the right hand side literals of the and-gate */
    final int[] andLiterals;
 
     /**
@@ -46,15 +45,14 @@ public class AndPropagator extends TruthPropagator {
      * The predicate must be positive, otherwise it would be an or-gate.
      *<br>
      * The propagator is attached at the given literals in the current model.
-     * <br>
-     * If p becomes true or false, corresponding consequences are computed for the
-     * literals. If one of the literals becomes true corresponding consequences are also
-     * computed for the predicate and the other literals.
      *
      * @param predicate the positive predicate represented by this propagator
      * @param andLiterals the literals that form the conjunction associated with the predicate
      * @param modelStack the model stack used to query and update literal truth values during propagation
      * @param andEquivalence the inference step recorded or associated with propagations caused by this equivalence
+     * @param trackReasoning if true then the reasoning steps are tracked.
+     * @param monitor null or a consumer that is called to report reasoning steps
+     * @param symboltable the symbol table used to translate literals to strings
      */
     public AndPropagator(int predicate, int[] andLiterals, ModelStack modelStack,
                          InfAndEquivalence andEquivalence, boolean trackReasoning,
@@ -63,8 +61,8 @@ public class AndPropagator extends TruthPropagator {
         super(predicate,modelStack, trackReasoning, andEquivalence,monitor,symboltable);
         connective = " & ";
         this.andLiterals = andLiterals;
-        for(int literal : andLiterals) modelStack.addTruthPropagator(literal,this);
-        }
+        for(int literal : andLiterals)
+            modelStack.addTruthPropagator(literal, this::propagateLeft);}
 
     /**
      * Indicates whether this propagator represents a direct equivalence between the
@@ -90,15 +88,15 @@ public class AndPropagator extends TruthPropagator {
      * But in this case the propagator for r would have propagated it already.
      *
      * @param trueLiterals the list to which newly propagated true literals are added
-     * @return the false conjunction literal that causes a conflict, or 0 if propagation succeeds
+     * @return a Conflict object if one of the literals is false, otherwise null
      */
     protected Conflict propagatePosRight(IntArrayList trueLiterals) {
         assert(modelStack.isTrue(predicate));
         for(int lit : andLiterals) {
             if(modelStack.isTrue(lit)) continue;
-            if(modelStack.isFalse(lit))
+            if(modelStack.isFalse(lit)) // all conjuncts mut be true.
                 return trackReasoning ? new ConfPropagator(1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
-            modelStack.makeTrue(lit,
+            modelStack.makeTrue(lit, // this may trigger other propagators
                     trackReasoning ? new InfPropagator(1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack), lit,this) : null);
             trueLiterals.add(lit);}
         return null;}
@@ -111,11 +109,15 @@ public class AndPropagator extends TruthPropagator {
      * not true while all others are true, that literal is made false and its negation is added to
      * the supplied list of propagated literals.
      * <br>
-     * If all and-literals are true, but the predicate is false,
-     * there is a conflict with the  truth value of the predicate.
-     *
+     * If all and-literals are true, while the predicate is false,
+     * there is a conflict with the meaning of a conjunction.
+     * <br>
+     * The collection of all propagators represents a theory, which itself may force a literal
+     * to be true or false. Since this might not yet been discovered, it is necessary to check
+     * it before the truth values of the disjunction are examined.
+     * <br>
      * @param trueLiterals the list to which newly propagated true literals are added
-     * @return 0 or the negated predicate, which indicates a conflict.
+     * @return a Conflict object if all of the literals are true, otherwise null
      */
     protected Conflict propagateNegRight(IntArrayList trueLiterals) {
         assert(modelStack.isFalse(predicate));
@@ -123,61 +125,63 @@ public class AndPropagator extends TruthPropagator {
         for(int lit : andLiterals) {
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
                 Conflict conflict = checkByPropagators(lit,trueLiterals);
-                if(conflict != null) return conflict;}
-            if(modelStack.isFalse(lit)) return null;
+                if(conflict != null) return conflict;} // the set of equivalences is unsatisfiable
+            if(modelStack.isFalse(lit)) return null;   // one false literal is sufficient.
             if(modelStack.isTrue(lit)) continue;
             if(unassigned != 0) return null; // at least two unassigned literals. No decision can be made.
             unassigned = lit;}
 
         if(unassigned == 0)  // all literals are true, but the predicate is false.
             return trackReasoning ? new ConfPropagator(-1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
-
-        modelStack.makeTrue(-unassigned,
+        // there is exactly one unassigned literal and all others are true.
+        modelStack.makeTrue(-unassigned, // this may trigger other propagators
                 trackReasoning ? new InfPropagator(-1, andLiterals, TruthPropagator.getTruths(andLiterals,modelStack), -unassigned,this) : null);
         trueLiterals.add(-unassigned);
         return null;}
 
     /**
-     * Propagates truth from the conjunction literals to the positive predicate.
-     * If all literals in the conjunction are true, the predicate must also be true.
-     * If the predicate is unassigned, it is made true and added to the supplied
-     * list of propagated literals. If the predicate is already false, the predicate
-     * is returned to indicate a conflict. If at least one conjunction literal is not
-     * true, no propagation is performed.
+     * Propagates truth from the conjunction literals to the predicate.
+     * If all literals in the conjunction are true, the predicate must also be true.<br>
+     * If at least one literal is false the predicate must also be false.<br>
+     * If the predicate is unassigned, it is made true/false and added to the supplied
+     * list of propagated literals. If the predicate has already the wrong value, a Conflict
+     * object is returned.
      *
      * @param trueLiterals the list to which the predicate is added when it is newly propagated as true
-     * @return the predicate if it is false and therefore conflicts with the true conjunction, or 0 if no conflict occurs
+     * @return a Conflict object if the predicate has the wrong value, otherwise null
      */
     protected Conflict propagateLeft(IntArrayList trueLiterals) {
+        boolean allTrue = true;
         for(int lit : andLiterals) {
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
                 Conflict conflict = checkByPropagators(lit,trueLiterals);
                 if(conflict != null) return conflict;}
-            if(!modelStack.isTrue(lit)) return null;} // not enough true literals.
-        if(modelStack.isTrue(predicate)) return null; //stops loops
-        if(modelStack.isFalse(predicate))  // conflict: should be true.
-            return trackReasoning ? new ConfPropagator(-1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
-        modelStack.makeTrue(predicate,
-                trackReasoning ? new InfPropagator(0, andLiterals, TruthPropagator.getTruths(andLiterals,modelStack), predicate,this) : null);
-        trueLiterals.add(predicate);
+            if(modelStack.isFalse(lit)) { // predicate must be false
+                if(modelStack.isFalse(predicate)) return null; //stops loops
+                if(modelStack.isTrue(predicate))  // conflict: should be false.
+                    return trackReasoning ? new ConfPropagator(1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
+                modelStack.makeTrue(predicate,
+                        trackReasoning ? new InfPropagator(-1, andLiterals, TruthPropagator.getTruths(andLiterals,modelStack), predicate,this) : null);
+                trueLiterals.add(predicate);}
+            if(modelStack.isUndefined(lit)) allTrue = false;} // not enough true literals.
+
+        if(allTrue) {
+            if(modelStack.isTrue(predicate)) return null; //stops loops
+            if(modelStack.isFalse(predicate))  // conflict: should be true.
+                return trackReasoning ? new ConfPropagator(-1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
+            modelStack.makeTrue(predicate,
+                trackReasoning ? new InfPropagator(-1, andLiterals, TruthPropagator.getTruths(andLiterals,modelStack), predicate,this) : null);
+        trueLiterals.add(predicate);}
         return null;}
-
-
 
     /**
      * Returns a string representation of this equivalence using the specified symbol table
      * to resolve the predicate and literal symbols.
      *
-     * @param symboltable the symbol table used to convert the predicate and literals to strings
      * @return a string representation of this equivalence
      */
-    public String toString(Symboltable symboltable) {
-        StringBuilder st = new StringBuilder();
-        st.append(Symboltable.toString(predicate,symboltable)).append(" <=> ");
-        st.append(Symboltable.toString(andLiterals[0],symboltable));
-        for(int i = 1; i < andLiterals.length; i++) {
-            st.append(" & ").append(Symboltable.toString(andLiterals[i],symboltable));}
-        return st.toString();}
+    public String toString() {
+        return toString(andLiterals);}
 
 
 

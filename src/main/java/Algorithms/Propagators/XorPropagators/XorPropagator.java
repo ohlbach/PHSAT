@@ -10,22 +10,23 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 import java.util.function.Consumer;
 
+import static InferenceSteps.Conflict.CONFLICT;
+
 /**
- * Propagates truth assignments for a predicate defined as the exclusive disjunction
- * of two operand literals.
- *
+ * Propagates truth assignments for a predicate defined as the exclusive disjunction of two operand literals.
+ * <br>
  * The represented constraint is that the predicate is true exactly when one, and
  * only one, of the two operand literals is true. When the predicate or either
  * operand becomes assigned, this propagator derives any logically forced
  * assignments for the remaining literals and reports conflicts when the current
  * model state violates the XOR relation.
- *
+ * <br>
  * The propagator supports propagation in both directions. A known predicate value
  * can force one operand from the other, and known operand values can force the
  * predicate. When reasoning tracking is enabled, inferred assignments are
  * accompanied by XOR-specific inference objects so that the derivation can be
  * explained later.
- *
+ * <br>
  * Conflicts are reported when the predicate value is incompatible with the
  * current truth values of the operand literals, or when delegated propagation
  * through dependent truth propagators detects an inconsistency.
@@ -42,8 +43,8 @@ public class XorPropagator extends TruthPropagator {
         connective = " ⊕ ";
         this.literal1 = literal1;
         this.literal2 = literal2;
-        modelStack.addTruthPropagator(literal1,this);
-        modelStack.addTruthPropagator(literal2,this);
+        modelStack.addTruthPropagator(literal1, this::propagateLeft);
+        modelStack.addTruthPropagator(literal2, this::propagateLeft);
     }
     @Override
     protected Conflict propagatePosRight(IntArrayList trueLiterals) {
@@ -165,8 +166,7 @@ public class XorPropagator extends TruthPropagator {
             Conflict conflict = checkByPropagators(literal1,trueLiterals);
             if(conflict != null) return conflict;}
         if(modelStack.isUndefined(literal2) && modelStack.hasTruthPropagator(literal2)) {
-            Conflict conflict = checkByPropagators(literal2,trueLiterals);
-            if(conflict != null) return conflict;}
+            return checkByPropagators(literal2,trueLiterals);}
         return null;}
 
     /**
@@ -174,11 +174,10 @@ public class XorPropagator extends TruthPropagator {
      * to resolve the predicate and literal values.<br>
      * Example: "p == x xor y"
      *
-     * @param symboltable the symbol table used to convert the predicate and literals to strings
-     * @return a string representation of the predicate equality with the XOR of the two literals
+    * @return a string representation of the predicate equality with the XOR of the two literals
      */
     @Override
-    public String toString(Symboltable symboltable) {
+    public String toString() {
         return Symboltable.toString(predicate,symboltable) + " == " +
                 Symboltable.toString(literal1,symboltable) + " ⊕ " +
                 Symboltable.toString(literal2,symboltable)

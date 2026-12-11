@@ -10,6 +10,8 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 import java.util.function.Consumer;
 
+import static InferenceSteps.Conflict.CONFLICT;
+
 public class OrPropagator extends TruthPropagator {
 
     private final int[] orLiterals;
@@ -24,7 +26,8 @@ public class OrPropagator extends TruthPropagator {
         connective = " | ";
         this.orLiterals = orLiterals;
         modelStack.addTruthPropagator(predicate,this);
-        for(int literal : orLiterals) modelStack.addTruthPropagator(literal,this);
+        for(int literal : orLiterals)
+            modelStack.addTruthPropagator(literal,(IntArrayList literals) -> {return propagateLeft(literals);});
     }
 
     protected Conflict propagatePosRight(IntArrayList trueLiterals) {

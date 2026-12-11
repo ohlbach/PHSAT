@@ -2,12 +2,14 @@ package Datastructures.Theory;
 
 import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Symboltable;
+import InferenceSteps.Conflict;
 import InferenceSteps.InferenceStep;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.function.Function;
 
 /** Stores pairs of bits (values 0..3) compactly in a long[] array.
  * <br>
@@ -106,6 +108,10 @@ public class ModelStack {
 
     public void addTruthPropagator(int literal, TruthPropagator truthPropagator) {
         truthPropagators.put(Math.abs(literal), truthPropagator);
+    }
+
+    public void addTruthPropagator(int literal, Function<IntArrayList, Conflict> truthPropagator) {
+
     }
 
     public boolean hasTruthPropagator(int literal) {

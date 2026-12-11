@@ -9,6 +9,8 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 import java.util.function.Consumer;
 
+import static InferenceSteps.Conflict.CONFLICT;
+
 /**
  * Abstract base class for propagators that derive truth assignments from a
  * logical relationship between a predicate and its associated literals.
@@ -55,7 +57,6 @@ public abstract class TruthPropagator {
     public final Symboltable symboltable;
     public String connective;
 
-    final public static Conflict CONFLICT = new Conflict();
 
     public TruthPropagator(int predicate, ModelStack modelStack, boolean trackReasoning,
                            InferenceStep sourceStep, Consumer<String> monitor, Symboltable symboltable) {
@@ -65,7 +66,9 @@ public abstract class TruthPropagator {
         this.sourceStep = sourceStep;
         this.monitor = monitor;
         this.symboltable = symboltable;
-        modelStack.addTruthPropagator(predicate,this);
+        modelStack.addTruthPropagator(predicate,(IntArrayList literals) -> {
+            return modelStack.isTrue(predicate) ? propagatePosRight(literals) : propagateNegRight(literals);});
+
     }
     protected abstract Conflict propagatePosRight(IntArrayList trueLiterals);
     protected abstract Conflict propagateNegRight(IntArrayList trueLiterals);
@@ -148,26 +151,29 @@ public abstract class TruthPropagator {
         return st.toString().substring(0,st.length()-propagator.connective.length());
     }
 
-    public abstract String toString(Symboltable symboltable);
-
     /**
      * Returns a string representation of this equivalence.
      *
      * @return the string representation of this equivalence.
      */
-    public String toString() {
-        return toString(null);}
+    public String toString(int[] literals) {
+        StringBuilder st = new StringBuilder();
+        st.append(Symboltable.toString(predicate,symboltable)).append(") == ");
+        for(int i = 0; i < literals.length; ++i) {
+            int literal = literals[i];
+            st.append(Symboltable.toString(literal,symboltable));
+            st.append(connective);}
+        return st.toString().substring(0,st.length()-connective.length());}
 
     /**
      * Returns an extended string representation of this equivalence using the specified
      * symbol table to resolve the predicate and literal symbols. If inference and
      * equivalence information is available, it is appended as source information.
      *
-     * @param symboltable the symbol table used to convert the predicate, literals, and origin information to strings
      * @return an extended string representation of this equivalence, including source information when available
      */
-    public String toStringWithSource(Symboltable symboltable) {
-        String st = toString(symboltable);
+    public String toStringWithSource() {
+        String st = toString();
         if(sourceStep != null)
             st += "\nSource:\n" + sourceStep.toString(symboltable);
         return st;}
