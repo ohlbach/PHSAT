@@ -1,4 +1,4 @@
-package Datastructures.Theory;
+package Algorithms.Propagators;
 
 import InferenceSteps.Conflict;
 

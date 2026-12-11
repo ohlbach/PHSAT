@@ -1,21 +1,19 @@
-package InferenceSteps;
+package Algorithms.Propagators.XorPropagators;
 
 import Datastructures.Symboltable;
+import InferenceSteps.InferenceStep;
 
-public class InfOrEquivalence extends InferenceStep {
+public class InfXorEquivalence extends InferenceStep
+{
     @Override
     public String title() {
-        return "";}
-
-    @Override
-    public String rule() {
-            return "";
-        }
+        return "";
+    }
 
     @Override
     public String rule(Symboltable symboltable) {
-            return "";
-        }
+        return "";
+    }
 
     @Override
     public String toString(Symboltable symboltable) {

@@ -1,5 +1,6 @@
 package Datastructures.Theory;
 
+import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Symboltable;
 import InferenceSteps.InferenceStep;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -83,6 +84,12 @@ public class ModelStack {
     public boolean isUndefined (int literal) {
         return literal > 0 ? read(literal) < 2 : read(-literal) < 2;}
 
+    public int sign(int literal) {
+        int status = read(Math.abs(literal));
+        if(status == 0) return 0;
+        if(literal > 0) return status == 3 ? 1 : -1;
+        else            return status == 3 ? -1 : 1;}
+
     /** @return a string with the values of all bit pairs. */
    public String toString(Symboltable symboltable) {
         StringBuilder st = new StringBuilder();
@@ -95,7 +102,7 @@ public class ModelStack {
         return st.toString();
     }
 
-    private HashMap<Integer,TruthPropagator> truthPropagators = new HashMap<>();
+    private HashMap<Integer, TruthPropagator> truthPropagators = new HashMap<>();
 
     public void addTruthPropagator(int literal, TruthPropagator truthPropagator) {
         truthPropagators.put(Math.abs(literal), truthPropagator);

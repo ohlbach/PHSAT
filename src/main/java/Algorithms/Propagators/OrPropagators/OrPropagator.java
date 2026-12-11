@@ -1,9 +1,14 @@
-package Datastructures.Theory;
+package Algorithms.Propagators.OrPropagators;
 
+import Algorithms.Propagators.ConfPropagator;
+import Algorithms.Propagators.InfPropagator;
+import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Symboltable;
-import InferenceSteps.InfOrEquivalence;
-import InferenceSteps.InfOrPropagator;
+import Datastructures.Theory.ModelStack;
+import InferenceSteps.Conflict;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+
+import java.util.function.Consumer;
 
 public class OrPropagator extends TruthPropagator {
 
@@ -11,56 +16,63 @@ public class OrPropagator extends TruthPropagator {
 
 
     public OrPropagator(int predicate, int[] orLiterals, ModelStack modelStack,
-                        InfOrEquivalence orEquivalence, boolean trackReasoning) {
+                        InfOrEquivalence orEquivalence, boolean trackReasoning,
+                        Consumer<String> monitor, Symboltable symboltable) {
         assert predicate > 0;
         assert orLiterals.length > 1;  // otherwise it is just an equivalence p = q
-        super(predicate,modelStack, trackReasoning,orEquivalence);
+        super(predicate,modelStack, trackReasoning, orEquivalence,monitor,symboltable);
+        connective = " | ";
         this.orLiterals = orLiterals;
         modelStack.addTruthPropagator(predicate,this);
         for(int literal : orLiterals) modelStack.addTruthPropagator(literal,this);
     }
 
-    protected int propagatePosRight(IntArrayList trueLiterals) {
+    protected Conflict propagatePosRight(IntArrayList trueLiterals) {
         assert(modelStack.isTrue(predicate));
         int unassigned = 0;
         for(int lit : orLiterals) {
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
-                if(checkByPropagators(lit,trueLiterals) != 0) return predicate;}
-            if(modelStack.isTrue(lit)) return 0; // one true literal is enough
+                Conflict conflict = checkByPropagators(lit,trueLiterals);
+                if(conflict != null) return conflict;}
+            if(modelStack.isTrue(lit)) return null; // one true literal is enough
             if(modelStack.isFalse(lit)) continue;
-            if(unassigned != 0) return 0;
+            if(unassigned != 0) return null;
             unassigned = lit;} // two unassigned literals, no decision possible
 
-        if(unassigned == 0) return predicate; // all are false; contradiction
+        if(unassigned == 0) // all are false; contradiction
+            return trackReasoning ? new ConfPropagator(1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
         modelStack.makeTrue(unassigned, // the only unassigned literal must be true.
-                    trackReasoning ? new InfOrPropagator(predicate, unassigned,this) : null);
+                    trackReasoning ? new InfPropagator(1,orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),unassigned,this) : null);
             trueLiterals.add(unassigned);
             trueLiterals.add(unassigned);
-        return 0;}
+        return null;}
 
-    protected int propagateNegRight(IntArrayList trueLiterals) {
+    protected Conflict propagateNegRight(IntArrayList trueLiterals) {
         assert(modelStack.isFalse(predicate));
         for(int lit : orLiterals) {
-            if(modelStack.isTrue(lit)) return lit; // all literals must be false.
+            if(modelStack.isTrue(lit)) // all literals must be false.
+                return trackReasoning ? new ConfPropagator(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
             if(modelStack.isFalse(lit)) continue;
             modelStack.makeTrue(-lit, // the only unassigned literal must be true.
-                trackReasoning ? new InfOrPropagator(predicate, -lit,this) : null);
+                trackReasoning ? new InfPropagator(-1, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),-lit,this) : null);
             trueLiterals.add(-lit);}
-        return 0;}
+        return null;}
 
-    protected int propagateLeft(IntArrayList trueLiterals) {
+    protected Conflict propagateLeft(IntArrayList trueLiterals) {
         for(int lit : orLiterals) { // one of them is true.
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
-                if(checkByPropagators(lit,trueLiterals) != 0) return predicate;};
+                Conflict conflict = checkByPropagators(lit,trueLiterals);
+                if(conflict != null) return conflict;};
 
             if(modelStack.isTrue(lit)) {
-                if(modelStack.isFalse(predicate)) return -predicate; // should be true
-                if(modelStack.isTrue(predicate)) return 0;
+                if(modelStack.isFalse(predicate))  // should be true
+                    return trackReasoning ? new ConfPropagator(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
+                if(modelStack.isTrue(predicate)) return null;
                 modelStack.makeTrue(predicate,
-                        trackReasoning ? new InfOrPropagator(lit, predicate,this) : null);
+                        trackReasoning ? new InfPropagator(0, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),predicate,this) : null);
                 trueLiterals.add(predicate);
                 break;}}
-        return 0;}
+        return null;}
 
 
 

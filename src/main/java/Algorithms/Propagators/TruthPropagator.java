@@ -1,6 +1,7 @@
-package Datastructures.Theory;
+package Algorithms.Propagators;
 
 import Datastructures.Symboltable;
+import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
 import InferenceSteps.InfConflict;
 import InferenceSteps.InferenceStep;
@@ -46,12 +47,13 @@ import java.util.function.Consumer;
  * Therefore after creation of a TruthPropagator, {@code checkByPropagators} should be called.
  */
 public abstract class TruthPropagator {
-    final ModelStack modelStack;
-    final boolean trackReasoning;
-    final InferenceStep sourceStep;
-    final int predicate;
-    final Consumer<String> monitor ;
-    final Symboltable symboltable;
+    final protected ModelStack modelStack;
+    final protected boolean trackReasoning;
+    final protected InferenceStep sourceStep;
+    public final int predicate;
+    public final Consumer<String> monitor ;
+    public final Symboltable symboltable;
+    public String connective;
 
     final public static Conflict CONFLICT = new Conflict();
 
@@ -121,6 +123,29 @@ public abstract class TruthPropagator {
             modelStack.makeTrue(derivedLiteral,
                     inferenceSteps != null ? inferenceSteps[i] : null);
             trueLiterals.add(derivedLiteral);}
+    }
+
+    public static int[] getTruths(int[] literals, ModelStack modelStack) {
+        int[] truths = new int[literals.length];
+        for(int i = 0; i < literals.length; ++i) {
+            if(modelStack.isUndefined(literals[i])) truths[i] = 0;
+            else truths[i] = modelStack.isTrue(literals[i]) ? 1 : -1;}
+        return truths;}
+
+    public static String getTruthString(int predTruth, int[] literals, int[] litTruths,
+                                        TruthPropagator propagator) {
+        StringBuilder st = new StringBuilder();
+        if(predTruth == 0) st.append(Symboltable.toString(propagator.predicate,propagator.symboltable));
+        else st.append(predTruth == 1 ? "⊤(" : "⊥(").append(Symboltable.toString(propagator.predicate,propagator.symboltable)).append(") == ");
+        for(int i = 0; i < literals.length; ++i) {
+            int literal = literals[i];
+            if(litTruths[i] == 0)
+                st.append(Symboltable.toString(literal,propagator.symboltable));
+            else
+                st.append(litTruths[i] == 1 ? "⊤(" : "⊥(").
+                    append(Symboltable.toString(literal,propagator.symboltable)).append(")");
+            st.append(propagator.connective);}
+        return st.toString().substring(0,st.length()-propagator.connective.length());
     }
 
     public abstract String toString(Symboltable symboltable);

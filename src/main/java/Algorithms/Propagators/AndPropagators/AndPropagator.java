@@ -1,10 +1,15 @@
-package Datastructures.Theory;
+package Algorithms.Propagators.AndPropagators;
 
+import Algorithms.Propagators.ConfPropagator;
+import Algorithms.Propagators.InfPropagator;
+import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Results.ContradictoryTruths;
 import Datastructures.Symboltable;
-import InferenceSteps.InfAndEquivalence;
-import InferenceSteps.InfAndPropagator;
+import Datastructures.Theory.ModelStack;
+import InferenceSteps.Conflict;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+
+import java.util.function.Consumer;
 
 /**
  * Propagates truth assignments for an AND-style equivalence between a controlling literal
@@ -28,9 +33,9 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
  * The instance assumes that the literal passed to propagation has already been made true
  * in the model stack.
  */
-public class AndPropagator extends TruthPropagator{
+public class AndPropagator extends TruthPropagator {
 
-   private final int[] andLiterals;
+   final int[] andLiterals;
 
     /**
      * Creates a propagator for an equivalence between a predicate and a
@@ -52,9 +57,11 @@ public class AndPropagator extends TruthPropagator{
      * @param andEquivalence the inference step recorded or associated with propagations caused by this equivalence
      */
     public AndPropagator(int predicate, int[] andLiterals, ModelStack modelStack,
-                         InfAndEquivalence andEquivalence, boolean trackReasoning) {
+                         InfAndEquivalence andEquivalence, boolean trackReasoning,
+                         Consumer<String> monitor, Symboltable symboltable) {
         assert predicate > 0;
-        super(predicate,modelStack, trackReasoning, andEquivalence);
+        super(predicate,modelStack, trackReasoning, andEquivalence,monitor,symboltable);
+        connective = " & ";
         this.andLiterals = andLiterals;
         for(int literal : andLiterals) modelStack.addTruthPropagator(literal,this);
         }
@@ -85,15 +92,16 @@ public class AndPropagator extends TruthPropagator{
      * @param trueLiterals the list to which newly propagated true literals are added
      * @return the false conjunction literal that causes a conflict, or 0 if propagation succeeds
      */
-    protected  int propagatePosRight(IntArrayList trueLiterals) {
+    protected Conflict propagatePosRight(IntArrayList trueLiterals) {
         assert(modelStack.isTrue(predicate));
         for(int lit : andLiterals) {
             if(modelStack.isTrue(lit)) continue;
-            if(modelStack.isFalse(lit)) return lit;
+            if(modelStack.isFalse(lit))
+                return trackReasoning ? new ConfPropagator(1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
             modelStack.makeTrue(lit,
-                    trackReasoning ? new InfAndPropagator(predicate, lit,this) : null);
+                    trackReasoning ? new InfPropagator(1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack), lit,this) : null);
             trueLiterals.add(lit);}
-        return 0;}
+        return null;}
 
     /**
      * Propagates consequences of the predicate being false to the literals in the conjunction.
@@ -109,23 +117,25 @@ public class AndPropagator extends TruthPropagator{
      * @param trueLiterals the list to which newly propagated true literals are added
      * @return 0 or the negated predicate, which indicates a conflict.
      */
-    protected int propagateNegRight(IntArrayList trueLiterals) {
+    protected Conflict propagateNegRight(IntArrayList trueLiterals) {
         assert(modelStack.isFalse(predicate));
         int unassigned = 0;
         for(int lit : andLiterals) {
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
-                if(checkByPropagators(lit,trueLiterals) != 0) return predicate;}
-            if(modelStack.isFalse(lit)) return 0;
+                Conflict conflict = checkByPropagators(lit,trueLiterals);
+                if(conflict != null) return conflict;}
+            if(modelStack.isFalse(lit)) return null;
             if(modelStack.isTrue(lit)) continue;
-            if(unassigned != 0) return 0; // at least two unassigned literals. No decision can be made.
-            unassigned= lit;}
+            if(unassigned != 0) return null; // at least two unassigned literals. No decision can be made.
+            unassigned = lit;}
 
-        if(unassigned == 0) return -predicate; // all literals are true, but the predicate is false.
+        if(unassigned == 0)  // all literals are true, but the predicate is false.
+            return trackReasoning ? new ConfPropagator(-1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
 
         modelStack.makeTrue(-unassigned,
-                trackReasoning ? new InfAndPropagator(-predicate, -unassigned,this) : null);
+                trackReasoning ? new InfPropagator(-1, andLiterals, TruthPropagator.getTruths(andLiterals,modelStack), -unassigned,this) : null);
         trueLiterals.add(-unassigned);
-        return 0;}
+        return null;}
 
     /**
      * Propagates truth from the conjunction literals to the positive predicate.
@@ -138,17 +148,19 @@ public class AndPropagator extends TruthPropagator{
      * @param trueLiterals the list to which the predicate is added when it is newly propagated as true
      * @return the predicate if it is false and therefore conflicts with the true conjunction, or 0 if no conflict occurs
      */
-    protected int propagateLeft(IntArrayList trueLiterals) {
+    protected Conflict propagateLeft(IntArrayList trueLiterals) {
         for(int lit : andLiterals) {
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
-                if(checkByPropagators(lit,trueLiterals) != 0) return predicate;}
-            if(!modelStack.isTrue(lit)) return 0;} // not enough true literals.
-        if(modelStack.isTrue(predicate)) return 0; //stops loops
-        if(modelStack.isFalse(predicate)) return predicate; // conflict: should be true.
+                Conflict conflict = checkByPropagators(lit,trueLiterals);
+                if(conflict != null) return conflict;}
+            if(!modelStack.isTrue(lit)) return null;} // not enough true literals.
+        if(modelStack.isTrue(predicate)) return null; //stops loops
+        if(modelStack.isFalse(predicate))  // conflict: should be true.
+            return trackReasoning ? new ConfPropagator(-1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
         modelStack.makeTrue(predicate,
-                trackReasoning ? new InfAndPropagator(andLiterals, predicate,this) : null);
+                trackReasoning ? new InfPropagator(0, andLiterals, TruthPropagator.getTruths(andLiterals,modelStack), predicate,this) : null);
         trueLiterals.add(predicate);
-        return 0;}
+        return null;}
 
 
 

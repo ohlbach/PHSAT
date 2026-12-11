@@ -1,6 +1,6 @@
 package Datastructures.Results;
 
-import Datastructures.Theory.TruthPropagator;
+import Algorithms.Propagators.TruthPropagator;
 
 public class ContradictoryTruths extends Unsatisfiable{
     /**
