@@ -83,7 +83,7 @@ public class XorPropagator extends TruthPropagator {
                 return trackReasoning ? new ConfPropagator(1, new int[]{literal1,literal2}, new int[]{1,1},this) : CONFLICT;
             if(modelStack.isFalse(literal2)) return null;
             conflict = modelStack.makeTrue(-literal2,
-                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, -literal2,this) : null);
+                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, -literal2,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(-literal2);
             return null;}
@@ -92,7 +92,7 @@ public class XorPropagator extends TruthPropagator {
                 return new ConfPropagator(1, new int[]{literal1,literal2}, new int[]{1,1},this);
             if(modelStack.isFalse(literal1)) return null;
             conflict = modelStack.makeTrue(-literal1,
-                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, -literal1,this) : null);
+                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, -literal1,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(-literal1);
             return null;}
@@ -101,7 +101,7 @@ public class XorPropagator extends TruthPropagator {
                 return new ConfPropagator(1, new int[]{literal1,literal2}, new int[]{-1,-1},this);
             if(modelStack.isTrue(literal2)) return null;
             conflict = modelStack.makeTrue(literal2,
-                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{-1,1}, literal2,this) : null);
+                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{-1,1}, literal2,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(literal2);
             return null;}
@@ -110,7 +110,7 @@ public class XorPropagator extends TruthPropagator {
                 return new ConfPropagator(1, new int[]{literal1,literal2}, new int[]{-1,-1},this);
             if(modelStack.isTrue(literal1)) return null;
             conflict = modelStack.makeTrue(literal1,
-                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, literal1,this) : null);
+                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, literal1,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(literal1);
             return null;}
@@ -136,7 +136,7 @@ public class XorPropagator extends TruthPropagator {
                 return new ConfPropagator(-1, new int[]{literal1,literal2}, new int[]{1,-1},this);
             if(modelStack.isTrue(literal2)) return null;
             conflict = modelStack.makeTrue(literal2,
-                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{1,1}, literal2,this) : null);
+                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{1,1}, literal2,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(literal2);
             return null;}
@@ -145,7 +145,7 @@ public class XorPropagator extends TruthPropagator {
                 return new ConfPropagator(-1, new int[]{literal1,literal2}, new int[]{-1,1},this);
             if(modelStack.isTrue(literal1)) return null;
             conflict = modelStack.makeTrue(literal1,
-                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{1,1}, literal1,this) : null);
+                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{1,1}, literal1,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(literal1);
             return null;}
@@ -154,7 +154,7 @@ public class XorPropagator extends TruthPropagator {
                 return new ConfPropagator(-1, new int[]{literal1,literal2}, new int[]{-1,1},this);
             if(modelStack.isFalse(literal2)) return null;
             conflict = modelStack.makeTrue(-literal2,
-                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{-1,-1}, -literal2,this) : null);
+                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{-1,-1}, -literal2,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(-literal2);
             return null;}
@@ -163,7 +163,7 @@ public class XorPropagator extends TruthPropagator {
                 return new ConfPropagator(-1, new int[]{literal1,literal2}, new int[]{1,-1},this);
             if(modelStack.isFalse(literal1)) return null;
             conflict = modelStack.makeTrue(-literal1,
-                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{-1,-1}, -literal1,this) : null);
+                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{-1,-1}, -literal1,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(-literal1);
             return null;}
@@ -189,7 +189,7 @@ public class XorPropagator extends TruthPropagator {
                 return new ConfPropagator(-1, new int[]{literal1,literal2},
                         new int[]{modelStack.sign(literal1),modelStack.sign(literal2)},this);
             conflict = modelStack.makeTrue(predicate,
-                    trackReasoning ? new InfPropagator(0,new int[]{literal1,literal2}, new int[]{modelStack.sign(literal1),modelStack.sign(literal2)}, predicate,this) : null);
+                    trackReasoning ? new InfPropagator(0,new int[]{literal1,literal2}, new int[]{modelStack.sign(literal1),modelStack.sign(literal2)}, predicate,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(predicate);}
         if((modelStack.isTrue(literal1) & modelStack.isTrue(literal2)) ||       // true xor true
@@ -199,7 +199,7 @@ public class XorPropagator extends TruthPropagator {
                 return trackReasoning ? new ConfPropagator(-1, new int[]{literal1,literal2},
                         new int[]{modelStack.sign(literal1),modelStack.sign(literal2)},this) : CONFLICT;
             conflict = modelStack.makeTrue(-predicate,
-                    trackReasoning ? new InfPropagator(0,new int[]{literal1,literal2}, new int[]{modelStack.sign(literal1),modelStack.sign(literal2)}, -predicate,this) : null);
+                    trackReasoning ? new InfPropagator(0,new int[]{literal1,literal2}, new int[]{modelStack.sign(literal1),modelStack.sign(literal2)}, -predicate,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(-predicate);}
         return null;}  // no decision possible

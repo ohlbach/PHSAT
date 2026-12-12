@@ -55,7 +55,6 @@ public class OrPropagator extends TruthPropagator {
         super(predicate,modelStack, trackReasoning, orEquivalence,monitor);
         connective = " | ";
         this.orLiterals = orLiterals;
-        modelStack.addTruthPropagator(predicate,this);
         for(int literal : orLiterals)
             modelStack.addTruthPropagator(literal, this::propagateLeft);}
 
@@ -91,7 +90,7 @@ public class OrPropagator extends TruthPropagator {
             return trackReasoning ? new ConfPropagator(1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
         Conflict conflict =
             modelStack.makeTrue(unassigned, // the only unassigned literal must be true.
-                    trackReasoning ? new InfPropagator(1,orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),unassigned,this) : null);
+                    trackReasoning ? new InfPropagator(1,orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),unassigned,this) : null,trueLiterals);
         if(conflict != null) return conflict;
         trueLiterals.add(unassigned);
         trueLiterals.add(unassigned);
@@ -118,7 +117,7 @@ public class OrPropagator extends TruthPropagator {
                 return trackReasoning ? new ConfPropagator(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
             if(modelStack.isFalse(lit)) continue;
             Conflict conflict = modelStack.makeTrue(-lit, // all literals must be false.
-                trackReasoning ? new InfPropagator(-1, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),-lit,this) : null);
+                trackReasoning ? new InfPropagator(-1, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),-lit,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(-lit);}
         return null;}
@@ -153,7 +152,7 @@ public class OrPropagator extends TruthPropagator {
                     return trackReasoning ? new ConfPropagator(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
                 if(modelStack.isTrue(predicate)) return null; // nothing new
                 Conflict conflict = modelStack.makeTrue(predicate,
-                        trackReasoning ? new InfPropagator(0, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),predicate,this) : null);
+                        trackReasoning ? new InfPropagator(0, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),predicate,this) : null,trueLiterals);
                 if(conflict != null) return conflict;
                 trueLiterals.add(predicate);
                 return null;}
@@ -163,7 +162,7 @@ public class OrPropagator extends TruthPropagator {
             if(modelStack.isTrue(predicate))
                 return trackReasoning ? new ConfPropagator(1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
             Conflict conflict = modelStack.makeTrue(-predicate,
-                    trackReasoning ? new InfPropagator(0, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),-predicate,this) : null);
+                    trackReasoning ? new InfPropagator(0, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),-predicate,this) : null,trueLiterals);
             if(conflict != null) return conflict;
             trueLiterals.add(-predicate);}
         return null;}
