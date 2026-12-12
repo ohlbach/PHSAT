@@ -36,7 +36,8 @@ public class ConfPropagator extends Conflict {
         this.predTruth = predTruth;
         this.literals = literals;
         this.litTruths = litTruths;
-        this.propagator = propagator;}
+        this.propagator = propagator;
+        if(propagator.monitor != null) propagator.monitor.accept(toString());}
 
     /**
      * Returns a string representation of the conflict at the equivalence, including

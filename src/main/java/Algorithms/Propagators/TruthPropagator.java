@@ -35,15 +35,15 @@ import static InferenceSteps.Conflict.CONFLICT;
  * predicate and is invoked when relevant literals become true. Concrete
  * subclasses define how truth is propagated when the predicate is true, when
  * the predicate is false, and when one of the related literals is true.
- *
+ * <br>
  * Propagation methods add newly derived true literals to the supplied
  * {@code trueLiterals} list and return {@code 0} when propagation succeeds
  * without contradiction. A nonzero return value indicates a detected conflict
  * according to the concrete propagator implementation.
- *
+ * <br>
  * The propagator may optionally retain source inference information for
  * reasoning and diagnostic output.
- *
+ * <p>
  * Notice that a new truth-propagator may be inconsistent with the other
  * truth propagators (example: p = q; q = r; r = -p).
  * Therefore after creation of a TruthPropagator, {@code checkByPropagators} should be called.
@@ -59,15 +59,15 @@ public abstract class TruthPropagator {
 
 
     public TruthPropagator(int predicate, ModelStack modelStack, boolean trackReasoning,
-                           InferenceStep sourceStep, Consumer<String> monitor, Symboltable symboltable) {
+                           InferenceStep sourceStep, Consumer<String> monitor) {
         this.predicate = predicate;
         this.modelStack = modelStack;
         this.trackReasoning = trackReasoning;
         this.sourceStep = sourceStep;
         this.monitor = monitor;
-        this.symboltable = symboltable;
-        modelStack.addTruthPropagator(predicate,(IntArrayList literals) -> {
-            return modelStack.isTrue(predicate) ? propagatePosRight(literals) : propagateNegRight(literals);});
+        this.symboltable = modelStack.symboltable;
+        modelStack.addTruthPropagator(predicate,(IntArrayList literals) ->
+                modelStack.isTrue(predicate) ? propagatePosRight(literals) : propagateNegRight(literals));
 
     }
     protected abstract Conflict propagatePosRight(IntArrayList trueLiterals);
@@ -91,7 +91,7 @@ public abstract class TruthPropagator {
         if(posResult == null && trackReasoning) { // save inference steps before pop
             posSteps = new InferenceStep[posDerived.size()];
             for(int i = 0; i < posDerived.size(); i++) {
-                posSteps[i] = modelStack.getInferenceStep(posDerived.get(i));}}
+                posSteps[i] = modelStack.getInferenceStep(posDerived.getInt(i));}}
         modelStack.pop();
 
         modelStack.push();
@@ -99,7 +99,7 @@ public abstract class TruthPropagator {
         if(negResult == null && trackReasoning) { // save inference steps before pop
             negSteps = new InferenceStep[negDerived.size()];
             for(int i = 0; i < negDerived.size(); i++) {
-                negSteps[i] = modelStack.getInferenceStep(negDerived.get(i));}}
+                negSteps[i] = modelStack.getInferenceStep(negDerived.getInt(i));}}
         modelStack.pop();
 
         if(posResult != null && negResult != null) // contradiction
@@ -148,7 +148,7 @@ public abstract class TruthPropagator {
                 st.append(litTruths[i] == 1 ? "⊤(" : "⊥(").
                     append(Symboltable.toString(literal,propagator.symboltable)).append(")");
             st.append(propagator.connective);}
-        return st.toString().substring(0,st.length()-propagator.connective.length());
+        return st.substring(0,st.length()-propagator.connective.length());
     }
 
     /**
@@ -159,11 +159,10 @@ public abstract class TruthPropagator {
     public String toString(int[] literals) {
         StringBuilder st = new StringBuilder();
         st.append(Symboltable.toString(predicate,symboltable)).append(") == ");
-        for(int i = 0; i < literals.length; ++i) {
-            int literal = literals[i];
-            st.append(Symboltable.toString(literal,symboltable));
+        for (int literal : literals) {
+            st.append(Symboltable.toString(literal, symboltable));
             st.append(connective);}
-        return st.toString().substring(0,st.length()-connective.length());}
+        return st.substring(0,st.length()-connective.length());}
 
     /**
      * Returns an extended string representation of this equivalence using the specified

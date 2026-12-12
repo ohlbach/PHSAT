@@ -22,6 +22,7 @@ public class ModelStack {
     private int modelSize;
     private int level = 0;
     public long startTime = 0;
+    public Symboltable symboltable;
 
     private ArrayList<long[]> modelStack = new ArrayList<long[]>();
 
@@ -73,8 +74,10 @@ public class ModelStack {
         return (int)((model[predicate >>> 5] >>> ((predicate & 31) << 1)) & 3L);
     }
 
-    public void makeTrue(int literal, InferenceStep inferenceStep) {
-        set(Math.abs(literal), literal > 0 ? 3 : 2);}
+    public Conflict makeTrue(int literal, InferenceStep inferenceStep) {
+        set(Math.abs(literal), literal > 0 ? 3 : 2);
+        return null;
+    }
 
     public boolean isTrue(int literal) {
         return literal > 0 ? read(literal) == 3 : read(-literal) == 2;}

@@ -41,7 +41,9 @@ public class InfPropagator extends InferenceStep {
         this.literals = literals;
         this.litTruths = litTruths;
         this.newLiteral = newLiteral;
-        this.propagator = propagator;}
+        this.propagator = propagator;
+        if(propagator.monitor != null) propagator.monitor.accept(toString(propagator.symboltable));
+    }
 
     /**
      * Returns a string representation of the inference step, optionally using a symbol table.<br>
