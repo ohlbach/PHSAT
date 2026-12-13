@@ -12,28 +12,56 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/** Stores pairs of bits (values 0..3) compactly in a long[] array.
- * <br>
- * Each long holds 32 bit pairs. Pair i is located in the long at index i/32,
+/** maintains a stack of models.
+ * Each model is stored as pairs of bits (values 0..3) in a long[] array.
+ * Each long holds 32 bit pairs. Pair i is located in the long[] array at index i/32,
  * at bit position 2*(i%32).
+ * <br>
+ * Each predicate may be associated with a list of so-called propagators.
+ * (Equivalences, and-gates, or-gate, xor-gates).
+ * The propagators are used to derive new true literals from given truth assignments for literals.
+ * Models and propagators are stored in a stack with push and pop operations.
+ * This way on can assume the truth of a literal and after detecting a conflict, the truth assignment can be undone.
+ * It is even possible to derive in new truth propagators at every level of a search
+ * and later remove them in a pop-operation.
+ * <br>
+ * In addition, the class supports the recording of inference steps.
  */
 public class ModelStack {
-
+    /** the total number of predicates */
     private final int predicates;
+    /** the size of the long[] model array */
     private final int modelSize; // (predicates/32)+1
+    //** the recursion level */
     private int level = 0;
+    /** optionall a symbol table */
     public Symboltable symboltable;
+    /** if true then the reasoning steps are stored */
     public boolean trackReasoning;
+    /** if non-null then  the reasoning steps are protocolled */
     public Consumer<String> monitor;
+    /** the stack of models */
     private final ArrayList<long[]> modelStack = new ArrayList<>();
+    /** the current model */
     private long[] currentModel;
-
+    /** the stack of propagator functions */
     private ArrayList<HashMap<Integer, ArrayList<Function<IntArrayList, Conflict>>>> propagatorStack = null;
+    /** maps predicates to lists of propagator functions */
     private HashMap<Integer, ArrayList<Function<IntArrayList, Conflict>>> currentPropagators = null;
-
+    /** optionally stores the inference steps */
     private InferenceStep[] inferenceSteps = null;
 
 
+    /**
+     * Creates a model stack for the specified number of predicates and initializes
+     * the current model storage. When reasoning tracking is enabled, storage for
+     * inference steps is allocated for predicate assignments.
+     *
+     * @param predicates the number of predicates supported by this model stack; must be greater than zero
+     * @param trackReasoning whether inference steps should be recorded for assignments
+     * @param symboltable the symbol table used to resolve symbols associated with predicates
+     * @param monitor the consumer used for monitoring or diagnostic messages
+     */
     public ModelStack(int predicates, boolean trackReasoning, Symboltable symboltable, Consumer<String> monitor) {
         assert predicates > 0;
         this.predicates = predicates;
@@ -81,42 +109,98 @@ public class ModelStack {
     }
 
     /** reads the bit pair at the given predicate.
+     * 0 or 1: undefined<br>
+     * 2: false<br>
+     * 3: true<br>
      *
-     * @param predicate the predicate of the bit pair (0 &le; predicate &lt; size).
+     * @param predicate the predicate
      * @return the value of the bit pair (0..3).
      */
     private int read(int predicate) {
         return (int)((currentModel[predicate >>> 5] >>> ((predicate & 31) << 1)) & 3L);
     }
 
+    /**
+     * Makes the specified undefined literal true in the current model, optionally records
+     * the inference step that justifies the assignment, and propagates the assignment to
+     * registered truth propagators.
+     *
+     * @param literal the literal to assign as true; must currently be undefined
+     * @param inferenceStep the inference step explaining the assignment, recorded when reasoning tracking is enabled
+     * @param trueLiterals the list collecting literals made true during propagation
+     * @return a conflict if propagation detects an inconsistency, otherwise null
+     */
     public Conflict makeTrue(int literal, InferenceStep inferenceStep, IntArrayList trueLiterals) {
-        assert isUndefined(literal);
-        set(Math.abs(literal), literal > 0 ? 3 : 2);
-        if(trackReasoning) inferenceSteps[Math.abs(literal)] = inferenceStep;
-        return propagate(literal, trueLiterals);
-    }
+        int predicate = Math.abs(literal);
+        assert isUndefined(predicate);
+        set(predicate, literal > 0 ? 3 : 2);
+        if(trackReasoning) inferenceSteps[predicate] = inferenceStep;
+        return propagate(predicate, trueLiterals);}
+
+    /**
+     * Makes the specified undefined literal true in the current model, optionally records
+     * the inference step that justifies the assignment, <br>
+     * No truth propagation is done.
+     *
+     * @param literal the literal to assign as true; must currently be undefined
+     * @param inferenceStep the inference step explaining the assignment, recorded when reasoning tracking is enabled
+     */
     public void makeTrue(int literal, InferenceStep inferenceStep) {
         assert isUndefined(literal);
         set(Math.abs(literal), literal > 0 ? 2 : 3);
         if(trackReasoning) inferenceSteps[Math.abs(literal)] = inferenceStep;
     }
 
+    /**
+     * Determines whether the specified literal is true in the current model.
+     * False as result may also indicate that the literal is undefined.
+     *
+     * @param literal the literal to test;
+     * @return true if the literal is true in the current model, otherwise false
+     */
     public boolean isTrue(int literal) {
         return literal > 0 ? read(literal) == 3 : read(-literal) == 2;}
 
+    /**
+     * Determines whether the specified literal is false in the current model.
+     * False as result may also indicate that the literal is undefined.
+     *
+     * @param literal the literal to test;
+     * @return true if the literal is false in the current model, otherwise false
+     */
     public boolean isFalse(int literal) {
         return literal > 0 ? read(literal) == 2 : read(-literal) == 3;}
 
-
+    /**
+     * Determines whether the specified literal is undefined in the current model.
+     *
+     * @param literal the literal to test;
+     * @return true if the literal is false in the current model, otherwise false
+     */
     public boolean isUndefined (int literal) {
         return literal > 0 ? read(literal) < 2 : read(-literal) < 2;}
 
+    /**
+     * Returns the truth sign of the specified literal in the current model.
+     * A positive result indicates that the literal is true, a negative result indicates
+     * that the literal is false, and zero indicates that the underlying predicate has
+     * no stored value.
+     *
+     * @param literal the literal whose truth sign is to be determined
+     * @return 1 if the literal is true, -1 if the literal is false, or 0 if it is undefined
+     */
     public int sign(int literal) {
         int status = read(Math.abs(literal));
         if(status == 0) return 0;
         if(literal > 0) return status == 3 ? 1 : -1;
         else            return status == 3 ? -1 : 1;}
 
+    /**
+     * Returns the inference step that led to the assignment of the specified literal.
+     *
+     * @param literal the literal whose inference step is to be determined
+     * @return the inference step that led to the assignment of the specified literal, or null if the literal is undefined
+     */
     public InferenceStep getInferenceStep(int literal) {
         if(trackReasoning) { // inferenceSteps may contain irrelevant steps
             return isUndefined(literal)?  null : inferenceSteps[Math.abs(literal)];}
@@ -158,7 +242,13 @@ public class ModelStack {
             currentPropagators.put(predicate, list);}
         list.add(propagator);}
 
-
+    /**
+     * Runs all truth propagators registered for the specified literal.
+     *
+     * @param literal the literal whose registered propagators should be invoked
+     * @param trueLiterals the list of literals made true during propagation, passed to each propagator
+     * @return the first conflict returned by a propagator, or null if no propagator is registered or no conflict is detected
+     */
     public Conflict propagate(int literal, IntArrayList trueLiterals) {
         if(propagatorStack == null || currentPropagators == null) return null;
         ArrayList<Function<IntArrayList, Conflict>> propagators = currentPropagators.get(Math.abs(literal));
@@ -168,11 +258,20 @@ public class ModelStack {
             if(conflict != null) return conflict;}
         return null;}
 
+    /**
+     * Determines whether a truth propagator is registered for the predicate of the specified literal
+     * in the current propagator set.
+     *
+     * @param literal the literal whose predicate is checked for a registered truth propagator
+     * @return true if a truth propagator is registered for the predicate of the literal, otherwise false
+     */
     public boolean hasTruthPropagator(int literal) {
         if(propagatorStack == null || currentPropagators == null) return false;
         return currentPropagators.get(Math.abs(literal)) != null;}
 
-
+    /**
+     * returns the assignment of  truth propagators to the previous level.
+     */
     private void popPropagators() {
         assert level > 0;
         currentPropagators = propagatorStack.get(level-1);}
@@ -205,8 +304,10 @@ public class ModelStack {
 
 
 
-    /** @return a string with the values of all bit pairs. */
-   public String toString(Symboltable symboltable) {
+    /**  generates the model as a string.
+     *
+     * @return a string with the values of all bit pairs. */
+   public String toString() {
         StringBuilder st = new StringBuilder();
         for(int predicate = 1; predicate <= predicates; ++predicate) {
             int value = read(predicate);
