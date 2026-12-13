@@ -43,35 +43,41 @@ public class ModelStack {
         this.modelSize = (predicates >>> 5) + 1; // (predicates/32)+1
         currentModel = new long[modelSize];
         if(trackReasoning) inferenceSteps = new InferenceStep[predicates+1];
-        modelStack.add(currentModel);
     }
 
-    /** pushes a new level onto the stack. The new level starts as a copy of the current model.
-     * <br>
-     * Arrays of previously popped levels are reused.
+    /** pushes the current model onto the stack.
+     * The current model is copied such that it can be modified without affecting the previous models.
+     * Arrays of previously popped levels are reused.<br>
+     * The propagators are pushed as well.
      */
     public void push() {
-        ++level;
-        if(level == modelStack.size())
-            modelStack.add(Arrays.copyOf(currentModel, modelSize));
-        else System.arraycopy(currentModel, 0, modelStack.get(level), 0, modelSize);}
+        currentModel =  Arrays.copyOf(currentModel, modelSize);
+        if(level == modelStack.size()) modelStack.add(currentModel );
+        else modelStack.set(level,currentModel);
+        pushPropagators();
+        ++level;}
 
-    /** removes the top level. The model of the level below becomes current again. */
+    /** The last model at the modelStack becomes the new current model.
+     * The level is decremented.
+     * The modelStack itself is not modified in order to reuse the storage space.
+     * The propagators are popped as well.*/
     public void pop() {
-        assert level > 0 : "pop on empty ModelStack";
+        assert level > 0 :
         currentModel = modelStack.get(level-1);
         popPropagators();
-        level--;}
+        --level;}
 
     /** sets the bit pair at the given predicate to the given value.
      *
-     * @param predicate the predicate of the bit pair (0 &le; predicate &lt; size).
-     * @param value the new value (only the lowest two bits are used: 0..3).
+     * @param predicate the predicate of the bit pair (1 &le; predicate &lt; size).
+     * @param value the new value &le; 1 undecided, 2: false, 3: true
      */
     public void set(int predicate, int value) {
+        assert predicate > 0;
+        assert value <= 3;
         int arrayIndex = predicate >>> 5;          // predicate / 32
-        int shift      = (predicate & 31) << 1;    // 2 * (predicate % 32)
-        currentModel[arrayIndex] = (currentModel[arrayIndex] & ~(3L << shift)) | (((long)(value & 3)) << shift);
+        int shift      = (predicate & 31) << 1;    // shift to the predicate's position in the array element.
+        currentModel[arrayIndex] = (currentModel[arrayIndex] & ~(3L << shift)) | (((long)value) << shift);
     }
 
     /** reads the bit pair at the given predicate.
@@ -81,9 +87,6 @@ public class ModelStack {
      */
     private int read(int predicate) {
         return (int)((currentModel[predicate >>> 5] >>> ((predicate & 31) << 1)) & 3L);
-    }
-    private int read(long[] model, int predicate) {
-        return (int)((model[predicate >>> 5] >>> ((predicate & 31) << 1)) & 3L);
     }
 
     public Conflict makeTrue(int literal, InferenceStep inferenceStep, IntArrayList trueLiterals) {
@@ -205,9 +208,8 @@ public class ModelStack {
     /** @return a string with the values of all bit pairs. */
    public String toString(Symboltable symboltable) {
         StringBuilder st = new StringBuilder();
-        long[] model = modelStack.get(level);
         for(int predicate = 1; predicate <= predicates; ++predicate) {
-            int value = read(model,predicate);
+            int value = read(predicate);
             if(value > 1) {
                 if(!st.isEmpty()) st.append(",");
                 st.append(Symboltable.toString(value == 3 ? predicate:-predicate,symboltable));}}
