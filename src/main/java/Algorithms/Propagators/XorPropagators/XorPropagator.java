@@ -8,8 +8,6 @@ import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
-import java.util.function.Consumer;
-
 import static InferenceSteps.Conflict.CONFLICT;
 
 /**
@@ -48,14 +46,11 @@ public class XorPropagator extends TruthPropagator {
      * @param literal2 the second operand literal of the XOR expression
      * @param modelStack the model stack used to query and update literal truth values
      * @param xorEquivalence the inference step used as the source for XOR-based reasoning
-     * @param trackReasoning whether inferred assignments should retain reasoning information
-     * @param monitor the consumer used to receive propagation or reasoning trace messages
-     */
+      */
     public XorPropagator(int predicate, int literal1, int literal2, ModelStack modelStack,
-                         InfXorEquivalence xorEquivalence, boolean trackReasoning,
-                         Consumer<String> monitor) {
+                         InfXorEquivalence xorEquivalence) {
         assert predicate > 0;
-        super(predicate,modelStack, trackReasoning, xorEquivalence,monitor);
+        super(predicate,modelStack, xorEquivalence);
         connective = " ⊕ ";
         this.literal1 = literal1;
         this.literal2 = literal2;

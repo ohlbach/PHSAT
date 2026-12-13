@@ -7,8 +7,6 @@ import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
-import java.util.function.Consumer;
-
 import static InferenceSteps.Conflict.CONFLICT;
 
 /**
@@ -44,15 +42,12 @@ public class OrPropagator extends TruthPropagator {
      * @param orLiterals the right side literals of the disjunction
      * @param modelStack the model stack to which derived literals are written
      * @param orEquivalence the source of the disjunction
-     * @param trackReasoning whether to track the reasoning steps
-     * @param monitor a monitor for progress reporting
      */
     public OrPropagator(int predicate, int[] orLiterals, ModelStack modelStack,
-                        InfOrEquivalence orEquivalence, boolean trackReasoning,
-                        Consumer<String> monitor) {
+                        InfOrEquivalence orEquivalence) {
         assert predicate > 0;
         assert orLiterals.length > 1;  // otherwise it is just an equivalence p = q
-        super(predicate,modelStack, trackReasoning, orEquivalence,monitor);
+        super(predicate,modelStack, orEquivalence);
         connective = " | ";
         this.orLiterals = orLiterals;
         for(int literal : orLiterals)

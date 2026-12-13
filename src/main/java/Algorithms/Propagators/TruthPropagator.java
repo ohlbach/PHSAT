@@ -74,20 +74,15 @@ public abstract class TruthPropagator {
      * @param predicate the predicate whose truth value is propagated
      * @param modelStack the model stack that stores truth assignments and receives the
      *                   registered propagator
-     * @param trackReasoning whether inference reasoning information should be tracked
-     *                       during propagation
      * @param sourceStep the inference step that serves as the source for this
      *                   propagator, or null if no source step is associated
-     * @param monitor a consumer used to receive diagnostic or monitoring messages, or
-     *                null if monitoring is not required
      */
-    public TruthPropagator(int predicate, ModelStack modelStack, boolean trackReasoning,
-                           InferenceStep sourceStep, Consumer<String> monitor) {
+    public TruthPropagator(int predicate, ModelStack modelStack,InferenceStep sourceStep) {
         this.predicate = predicate;
         this.modelStack = modelStack;
-        this.trackReasoning = trackReasoning;
+        this.trackReasoning = modelStack.trackReasoning;
         this.sourceStep = sourceStep;
-        this.monitor = monitor;
+        this.monitor = modelStack.monitor;
         this.symboltable = modelStack.symboltable;
         modelStack.addTruthPropagator(predicate,(IntArrayList literals) ->
                 modelStack.isTrue(predicate) ? propagatePosRight(literals) : propagateNegRight(literals));

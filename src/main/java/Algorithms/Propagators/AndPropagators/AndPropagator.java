@@ -7,8 +7,6 @@ import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
-import java.util.function.Consumer;
-
 import static InferenceSteps.Conflict.CONFLICT;
 
 /**
@@ -51,14 +49,11 @@ public class AndPropagator extends TruthPropagator {
      * @param andLiterals the literals that form the conjunction associated with the predicate
      * @param modelStack the model stack used to query and update literal truth values during propagation
      * @param andEquivalence the inference step recorded or associated with propagations caused by this equivalence
-     * @param trackReasoning if true then the reasoning steps are tracked.
-     * @param monitor null or a consumer that is called to report reasoning steps
-     */
+      */
     public AndPropagator(int predicate, int[] andLiterals, ModelStack modelStack,
-                         InfAndEquivalence andEquivalence, boolean trackReasoning,
-                         Consumer<String> monitor) {
+                         InfAndEquivalence andEquivalence) {
         assert predicate > 0;
-        super(predicate,modelStack, trackReasoning, andEquivalence,monitor);
+        super(predicate,modelStack, andEquivalence);
         connective = " & ";
         this.andLiterals = andLiterals;
         for(int literal : andLiterals)
