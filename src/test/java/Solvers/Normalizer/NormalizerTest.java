@@ -42,7 +42,7 @@ public class NormalizerTest extends TestCase {
         int[] c2 = {2, nand, 1, -2, 3};
         try{nom.transformConjunction(c2);}
         catch(Unsatisfiable uns) {
-            System.out.println(uns.toString(null));}}
+            System.out.println(uns.toString());}}
 
     public void testTransformEquivalence() throws Unsatisfiable {
         ClauseList clauseList = new ClauseList(true,true,monitor);
@@ -64,7 +64,7 @@ public class NormalizerTest extends TestCase {
             nom.transformEquivalence(c3);
             assertFalse(true);}
         catch(Unsatisfiable unsat) {
-            System.out.println(unsat.toString(null));
+            System.out.println(unsat.toString());
         }}
 
     public void testTransformAndSimplify() throws Unsatisfiable {
