@@ -7,11 +7,6 @@ import java.util.function.Consumer;
 public class ModelStackTest extends TestCase {
     private Consumer<String>  monitor = (message -> System.out.println(message)); ;
 
-    public void testPush() {
-    }
-
-    public void testPop() {
-    }
 
     public void testSet() {
         System.out.println("set, read, true, false");
@@ -41,8 +36,47 @@ public class ModelStackTest extends TestCase {
         assertFalse(mstack.isUndefined(31));
         assertFalse(mstack.isUndefined(32));
 
+        mstack.set(100,3);
+        assertTrue(mstack.isTrue(100));
+        assertFalse(mstack.isTrue(-100));
+        assertFalse(mstack.isFalse(100));
+        assertTrue(mstack.isFalse(-100));
+
         System.out.println(mstack.toString());
     }
+
+    public void testMakePush() {
+        System.out.println("push, pop");
+        ModelStack mstack = new ModelStack(50,false,null,null);
+        mstack.set(5,3);
+        assertTrue(mstack.isTrue(5));
+        mstack.push();
+        assertTrue(mstack.isTrue(5));
+        mstack.set(50,3);
+        assertTrue(mstack.isTrue(50));
+        mstack.pop();
+        assertTrue(mstack.isTrue(5));
+        assertFalse(mstack.isTrue(50));
+        assertTrue(mstack.isUndefined(50));
+
+        mstack.push();
+        mstack.set(10,2);
+        mstack.push();
+        mstack.set(32,2);
+        assertTrue(mstack.isTrue(5));
+        assertTrue(mstack.isFalse(10));
+        assertTrue(mstack.isFalse(32));
+        mstack.pop();
+        assertTrue(mstack.isTrue(5));
+        assertTrue(mstack.isFalse(10));
+        assertTrue(mstack.isUndefined(32));
+        mstack.pop();
+        assertTrue(mstack.isTrue(5));
+        assertTrue(mstack.isUndefined(10));
+        assertTrue(mstack.isUndefined(32));
+    }
+
+
 
     public void testMakeTrue() {
     }

@@ -79,9 +79,9 @@ public class ModelStack {
      * The propagators are pushed as well.
      */
     public void push() {
-        currentModel =  Arrays.copyOf(currentModel, modelSize);
         if(level == modelStack.size()) modelStack.add(currentModel );
         else modelStack.set(level,currentModel);
+        currentModel =  Arrays.copyOf(currentModel, modelSize);
         pushPropagators();
         ++level;}
 
@@ -90,7 +90,7 @@ public class ModelStack {
      * The modelStack itself is not modified in order to reuse the storage space.
      * The propagators are popped as well.*/
     public void pop() {
-        assert level > 0 :
+        assert level > 0;
         currentModel = modelStack.get(level-1);
         popPropagators();
         --level;}
@@ -274,6 +274,7 @@ public class ModelStack {
      */
     private void popPropagators() {
         assert level > 0;
+        if(propagatorStack == null) return;
         currentPropagators = propagatorStack.get(level-1);}
 
     /**
