@@ -471,7 +471,7 @@ public void testWalk() throws Unsatisfiable {
         walker.initializePredicatesWithPositiveScores();
         walker.walk();}
     catch(Result result) {
-        System.out.println("RESULT " + result.toString(null));
+        System.out.println("RESULT " + result.toString());
         for(int[] clause : inputClauses.falseClausesInModel(walker.globalModel)) {
             System.out.println(Arrays.toString(clause));}
         System.out.println(walker.statistics);
