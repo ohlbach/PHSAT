@@ -140,7 +140,7 @@ public abstract class TruthPropagator {
     public Conflict checkByPropagators(int literal, IntArrayList trueLiterals) {
         assert modelStack.isUndefined(literal);
         assert Math.abs(literal) != predicate;
-
+        System.out.println("CHeck " + literal);
         IntArrayList posDerived = new IntArrayList();
         IntArrayList negDerived = new IntArrayList();
         InferenceStep[] posSteps = null; InferenceStep[] negSteps = null;
@@ -151,7 +151,6 @@ public abstract class TruthPropagator {
             for(int i = 0; i < posDerived.size(); i++) {
                 posSteps[i] = modelStack.getInferenceStep(posDerived.getInt(i));}}
         modelStack.pop();
-
         modelStack.push();
         Conflict negConflict = modelStack.makeTrue(-literal, null, negDerived);
         if(negConflict == null && trackReasoning) { // save inference steps before pop
@@ -159,7 +158,6 @@ public abstract class TruthPropagator {
             for(int i = 0; i < negDerived.size(); i++) {
                 negSteps[i] = modelStack.getInferenceStep(negDerived.getInt(i));}}
         modelStack.pop();
-
         if(posConflict != null && negConflict != null) // contradiction
             return trackReasoning ? new ConfBothValues(literal, posConflict, negConflict) : CONFLICT;
         if(posConflict == null && negConflict == null) { // commonly derived literals become true
@@ -173,7 +171,7 @@ public abstract class TruthPropagator {
             makeTrue(literal,posDerived,negConflict,trueLiterals,posSteps);}
         if(negConflict == null)  { // only +literal causes contradiction
             makeTrue(-literal,negDerived,posConflict,trueLiterals,negSteps);}
-        return null;}
+         return null;}
 
     /**
      * Marks the specified literal and all derived literals as true in the model stack,
@@ -191,7 +189,7 @@ public abstract class TruthPropagator {
      */
     private void makeTrue(int literal, IntArrayList derivedLiterals, Conflict conflict,
                           IntArrayList trueLiterals, InferenceStep[] inferenceSteps) {
-        modelStack.makeTrue(literal,trackReasoning ? new InfConflict(literal, conflict) : null);
+         modelStack.makeTrue(literal,trackReasoning ? new InfConflict(literal, conflict) : null);
         trueLiterals.add(literal);
         for(int i = 0; i < derivedLiterals.size(); ++i) {
             int derivedLiteral = derivedLiterals.getInt(i);

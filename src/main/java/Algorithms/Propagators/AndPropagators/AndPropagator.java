@@ -149,8 +149,11 @@ public class AndPropagator extends TruthPropagator {
      * @return a Conflict object if the predicate has the wrong value, otherwise null
      */
     protected Conflict propagateLeft(IntArrayList trueLiterals) {
+        System.out.println("PL");
         boolean allTrue = true;
         for(int lit : andLiterals) {
+            System.out.println("PLL " + lit);
+            System.out.println(modelStack.sign(lit));
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
                 Conflict conflict = checkByPropagators(lit,trueLiterals);
                 if(conflict != null) return conflict;}
