@@ -34,7 +34,7 @@ public class AndPropagator extends TruthPropagator {
 
     /** the right hand side literals of the and-gate */
    final int[] andLiterals;
-
+   boolean blockLeft = false;
     /**
      * Creates a propagator for an equivalence between a predicate and a
      * conjunction of literals.
@@ -87,14 +87,17 @@ public class AndPropagator extends TruthPropagator {
      */
     protected Conflict propagatePosRight(IntArrayList trueLiterals) {
         assert(modelStack.isTrue(predicate));
+        blockLeft = true;
         for(int lit : andLiterals) {
             if(modelStack.isTrue(lit)) continue;
-            if(modelStack.isFalse(lit)) // all conjuncts mut be true.
-                return trackReasoning ? new ConfPropagator(1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;
+            if(modelStack.isFalse(lit)) {// all conjuncts mut be true.
+                blockLeft = false;
+                return trackReasoning ? new ConfPropagator(1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;}
             Conflict conflict = modelStack.makeTrue(lit, // this may trigger other propagators
                         trackReasoning ? new InfPropagator(1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack), lit,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
+            if(conflict != null) {blockLeft = false; return conflict;}
             trueLiterals.add(lit);}
+        blockLeft = false;
         return null;}
 
     /**
@@ -150,6 +153,7 @@ public class AndPropagator extends TruthPropagator {
      */
     protected Conflict propagateLeft(IntArrayList trueLiterals) {
         System.out.println("PL");
+        if(blockLeft) return null;
         boolean allTrue = true;
         for(int lit : andLiterals) {
             System.out.println("PLL " + lit);

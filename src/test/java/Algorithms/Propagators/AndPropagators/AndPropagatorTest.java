@@ -21,9 +21,8 @@ public class AndPropagatorTest extends TestCase {
         assertTrue(mstack.hasTruthPropagator(7));
         assertFalse(mstack.hasTruthPropagator(8));
         IntArrayList trueLiterals = new IntArrayList();
-        System.out.println("MKA");
         mstack.makeTrue(5,null, trueLiterals);
-        //assertEquals("",trueLiterals.toString());
+        assertEquals("[6, 7]",trueLiterals.toString());
         assertTrue(mstack.isTrue(5));
         assertTrue(mstack.isTrue(6));
         assertTrue(mstack.isTrue(7));
