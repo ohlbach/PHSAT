@@ -85,7 +85,7 @@ public abstract class TruthPropagator {
         this.monitor = modelStack.monitor;
         this.symboltable = modelStack.symboltable;
         modelStack.addTruthPropagator(predicate,(IntArrayList literals) ->
-                modelStack.isTrue(predicate) ? propagatePosRight(literals) : propagateNegRight(literals));
+                modelStack.isTrue(predicate) ? propagatePosPredicate(literals) : propagateNegPredicate(literals));
 
     }
 
@@ -98,7 +98,7 @@ public abstract class TruthPropagator {
      * @return a conflict if propagation detects an inconsistent assignment, or null
      *         if no conflict is found
      */
-    protected abstract Conflict propagatePosRight(IntArrayList trueLiterals);
+    protected abstract Conflict propagatePosPredicate(IntArrayList trueLiterals);
 
     /**
      * Propagates truth assignments from a false predicate to the right-hand side of
@@ -109,7 +109,7 @@ public abstract class TruthPropagator {
      * @return a conflict if propagation detects an inconsistent assignment, or null
      *         if no conflict is found
      */
-    protected abstract Conflict propagateNegRight(IntArrayList trueLiterals);
+    protected abstract Conflict propagateNegPredicate(IntArrayList trueLiterals);
 
     /**
      * Propagates truth assignments from the right-hand side of the represented
@@ -120,7 +120,7 @@ public abstract class TruthPropagator {
      * @return a conflict if propagation detects an inconsistent assignment, or null
      *         if no conflict is found
      */
-    protected abstract Conflict propagateLeft(IntArrayList trueLiterals);
+    protected abstract Conflict propagateLiterals(IntArrayList trueLiterals);
 
 
     /**
@@ -159,7 +159,7 @@ public abstract class TruthPropagator {
                 negSteps[i] = modelStack.getInferenceStep(negDerived.getInt(i));}}
         modelStack.pop();
         if(posConflict != null && negConflict != null) // contradiction
-            return trackReasoning ? new ConfBothValues(literal, posConflict, negConflict) : CONFLICT;
+            return trackReasoning ? new ConflictTrueFalse(literal, posConflict, negConflict) : CONFLICT;
         if(posConflict == null && negConflict == null) { // commonly derived literals become true
             for(int i = 0; i < posDerived.size(); ++i) {
                 int derivedLiteral = posDerived.getInt(i);
@@ -232,7 +232,7 @@ public abstract class TruthPropagator {
     public static String getTruthString(int predTruth, int[] literals, int[] litTruths,
                                         TruthPropagator propagator) {
         StringBuilder st = new StringBuilder();
-        if(predTruth == 0) st.append(Symboltable.toString(propagator.predicate,propagator.symboltable));
+        if(predTruth == 0) st.append(Symboltable.toString(propagator.predicate,propagator.symboltable)).append(" == ");
         else st.append(predTruth == 1 ? "⊤(" : "⊥(").append(Symboltable.toString(propagator.predicate,propagator.symboltable)).append(") == ");
         for(int i = 0; i < literals.length; ++i) {
             int literal = literals[i];

@@ -1,6 +1,6 @@
 package Algorithms.Propagators.OrPropagators;
 
-import Algorithms.Propagators.ConfPropagator;
+import Algorithms.Propagators.ConflictAtPropagation;
 import Algorithms.Propagators.InfPropagator;
 import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Theory.ModelStack;
@@ -51,7 +51,7 @@ public class OrPropagator extends TruthPropagator {
         connective = " | ";
         this.orLiterals = orLiterals;
         for(int literal : orLiterals)
-            modelStack.addTruthPropagator(literal, this::propagateLeft);}
+            modelStack.addTruthPropagator(literal, this::propagateLiterals);}
 
     /**
      * Propagates truth assignments on the right side of the disjunction when the
@@ -69,7 +69,7 @@ public class OrPropagator extends TruthPropagator {
      * @return a conflict if propagation detects an inconsistency; otherwise
      *         {@code null}
      */
-    protected Conflict propagatePosRight(IntArrayList trueLiterals) {
+    protected Conflict propagatePosPredicate(IntArrayList trueLiterals) {
         assert(modelStack.isTrue(predicate));
         int unassigned = 0;
         for(int lit : orLiterals) {
@@ -82,7 +82,7 @@ public class OrPropagator extends TruthPropagator {
             unassigned = lit;} // two unassigned literals, no decision possible
 
         if(unassigned == 0) // all are false; contradiction
-            return trackReasoning ? new ConfPropagator(1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
+            return trackReasoning ? new ConflictAtPropagation(1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
         Conflict conflict =
             modelStack.makeTrue(unassigned, // the only unassigned literal must be true.
                     trackReasoning ? new InfPropagator(1,orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),unassigned,this) : null,trueLiterals);
@@ -105,11 +105,11 @@ public class OrPropagator extends TruthPropagator {
      * @return a conflict if propagation detects an inconsistency; otherwise
      *         {@code null}
      */
-    protected Conflict propagateNegRight(IntArrayList trueLiterals) {
+    protected Conflict propagateNegPredicate(IntArrayList trueLiterals) {
         assert(modelStack.isFalse(predicate));
         for(int lit : orLiterals) {
             if(modelStack.isTrue(lit)) // all literals must be false.
-                return trackReasoning ? new ConfPropagator(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
+                return trackReasoning ? new ConflictAtPropagation(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
             if(modelStack.isFalse(lit)) continue;
             Conflict conflict = modelStack.makeTrue(-lit, // all literals must be false.
                 trackReasoning ? new InfPropagator(-1, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),-lit,this) : null,trueLiterals);
@@ -135,7 +135,7 @@ public class OrPropagator extends TruthPropagator {
      * @return a conflict if propagation detects an inconsistency; otherwise
      *         {@code null}
      */
-    protected Conflict propagateLeft(IntArrayList trueLiterals) {
+    protected Conflict propagateLiterals(IntArrayList trueLiterals) {
         boolean allFalse = true;
         for(int lit : orLiterals) { // one of them is true.
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
@@ -144,7 +144,7 @@ public class OrPropagator extends TruthPropagator {
 
             if(modelStack.isTrue(lit)) {
                 if(modelStack.isFalse(predicate))  // should be true
-                    return trackReasoning ? new ConfPropagator(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
+                    return trackReasoning ? new ConflictAtPropagation(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
                 if(modelStack.isTrue(predicate)) return null; // nothing new
                 Conflict conflict = modelStack.makeTrue(predicate,
                         trackReasoning ? new InfPropagator(0, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),predicate,this) : null,trueLiterals);
@@ -155,7 +155,7 @@ public class OrPropagator extends TruthPropagator {
         if(allFalse)  {
             if(modelStack.isFalse(predicate)) return null;
             if(modelStack.isTrue(predicate))
-                return trackReasoning ? new ConfPropagator(1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
+                return trackReasoning ? new ConflictAtPropagation(1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
             Conflict conflict = modelStack.makeTrue(-predicate,
                     trackReasoning ? new InfPropagator(0, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),-predicate,this) : null,trueLiterals);
             if(conflict != null) return conflict;

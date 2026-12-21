@@ -11,7 +11,7 @@ import InferenceSteps.Conflict;
  * produced by the positive and negative assignments. Its textual representation
  * reports that both the true and false values of the literal yield contradictions.
  */
-public class ConfBothValues extends Conflict {
+public class ConflictTrueFalse extends Conflict {
     /** the literal involved in the conflict */
     private final int literal;
     /** the conflict produced by assigning the positive truth value */
@@ -27,7 +27,7 @@ public class ConfBothValues extends Conflict {
      * @param positive the conflict produced by assigning the positive truth value to the literal
      * @param negative the conflict produced by assigning the negative truth value to the literal
      */
-    public ConfBothValues(int literal, Conflict positive, Conflict negative) {
+    public ConflictTrueFalse(int literal, Conflict positive, Conflict negative) {
         this.literal = literal;
         this.positive = positive;
         this.negative = negative;

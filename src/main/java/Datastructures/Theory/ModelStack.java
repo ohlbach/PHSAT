@@ -269,6 +269,15 @@ public class ModelStack {
         if(propagatorStack == null || currentPropagators == null) return false;
         return currentPropagators.get(Math.abs(literal)) != null;}
 
+    /** the number of truth propagators registered for the predicate of the specified literal
+     *
+     * @param literal a literal
+     * @return the number of truth propagators registered for the predicate of the specified literal
+     */
+    public int truthPropagatorsSize(int literal) {
+        if(propagatorStack == null || currentPropagators == null) return 0;
+        return currentPropagators.get(Math.abs(literal)).size();}
+
     /**
      * returns the assignment of  truth propagators to the previous level.
      */

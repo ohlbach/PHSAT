@@ -12,8 +12,8 @@ public class AndPropagatorTest extends TestCase {
     public void testIsEquivalence() {
     }
 
-    public void testPropagatePosRight() {
-        System.out.println("PropagatePosRight");
+    public void testPropagatePosRight1() {
+        System.out.println("PropagatePosRight1");
         ModelStack mstack = new ModelStack(100,true,null,monitor);
         AndPropagator andPropagator = new AndPropagator(5,new int[]{6,7},mstack,null);
         assertTrue(mstack.hasTruthPropagator(5));
@@ -29,10 +29,44 @@ public class AndPropagatorTest extends TestCase {
 
 
     }
+    public void testPropagatePosRight2() {
+        System.out.println("PropagatePosRight2");
+        ModelStack mstack = new ModelStack(100, true, null, monitor);
+        AndPropagator andPropagator = new AndPropagator(1, new int[]{31, 32}, mstack, null);
+        andPropagator = new AndPropagator(31, new int[]{61, 62}, mstack, null);
+        andPropagator = new AndPropagator(32, new int[]{99, -100}, mstack, null);
+        IntArrayList trueLiterals = new IntArrayList();
+        mstack.makeTrue(1,null, trueLiterals);
+        assertEquals("1,31,32,61,62,99,-100",mstack.toString());
 
-    public void testPropagateNegRight() {
+    }
+        public void testPropagateNegRight1() {
+            System.out.println("PropagateNegRight1");
+            ModelStack mstack = new ModelStack(100,true,null,monitor);
+            AndPropagator andPropagator = new AndPropagator(5,new int[]{6,7},mstack,null);
+            IntArrayList trueLiterals = new IntArrayList();
+            assertNull(mstack.makeTrue(-5,null, trueLiterals));
+            assertEquals("-5",mstack.toString());
+            assertNull(mstack.makeTrue(6,null, trueLiterals));
+            assertEquals("-5,6,-7",mstack.toString());
     }
 
-    public void testPropagateLeft() {
+    public void testPropagateLeft1() {
+        System.out.println("PropagateLeft1");
+        ModelStack mstack = new ModelStack(100, true, null, monitor);
+        AndPropagator andPropagator = new AndPropagator(1, new int[]{10, 11}, mstack, null);
+        IntArrayList trueLiterals = new IntArrayList();
+        mstack.makeTrue(11,null, trueLiterals);
+        assertTrue(trueLiterals.isEmpty());
+        assertEquals("11",mstack.toString());
+        mstack.makeTrue(10,null, trueLiterals);
+        assertFalse(trueLiterals.isEmpty());
+        assertEquals("1,10,11",mstack.toString());
+        mstack.push();
+        andPropagator = new AndPropagator(20, new int[]{21, 22}, mstack, null);
+        trueLiterals = new IntArrayList();
+        mstack.makeTrue(-22,null, trueLiterals);
+        assertFalse(trueLiterals.isEmpty());
+        assertEquals("1,10,11,-20,-22",mstack.toString());
     }
 }

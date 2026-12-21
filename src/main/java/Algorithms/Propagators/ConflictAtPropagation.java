@@ -11,7 +11,7 @@ import InferenceSteps.Conflict;
  * literals, their truth values. The propagator is used for formatting
  * the conflict description.
  */
-public class ConfPropagator extends Conflict {
+public class ConflictAtPropagation extends Conflict {
     /** the truth value of the predicate +1 (true),-1(false) or 0 (unknown) */
     private final int predTruth;
     /** the right hand side literals of the equivalence */
@@ -32,7 +32,7 @@ public class ConfPropagator extends Conflict {
      *                  represents unknown
      * @param propagator the truth propagator used to format or describe the conflict
      */
-    public ConfPropagator(int predTruth, int[] literals, int[] litTruths, TruthPropagator propagator) {
+    public ConflictAtPropagation(int predTruth, int[] literals, int[] litTruths, TruthPropagator propagator) {
         this.predTruth = predTruth;
         this.literals = literals;
         this.litTruths = litTruths;
