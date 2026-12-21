@@ -50,12 +50,12 @@ public class XorPropagator extends TruthPropagator {
     public XorPropagator(int predicate, int literal1, int literal2, ModelStack modelStack,
                          InfXorEquivalence xorEquivalence) {
         assert predicate > 0;
-        super(predicate,modelStack, xorEquivalence);
+        super(predicate, new int[]{literal1,literal2}, modelStack, xorEquivalence);
         connective = " ⊕ ";
         this.literal1 = literal1;
         this.literal2 = literal2;
-        modelStack.addTruthPropagator(literal1, this::propagateLiterals);
-        modelStack.addTruthPropagator(literal2, this::propagateLiterals);
+        modelStack.addTruthPropagator(literal1, this::propagateEqLiterals);
+        modelStack.addTruthPropagator(literal2, this::propagateEqLiterals);
     }
 
     /**
@@ -174,7 +174,7 @@ public class XorPropagator extends TruthPropagator {
      * @param trueLiterals the collection to which newly inferred true literals are added
      * @return the detected conflict, or {@code null} if no conflict is found or no propagation is possible
      */
-    protected Conflict propagateLiterals(IntArrayList trueLiterals) {
+    protected Conflict propagateEqLiterals(IntArrayList trueLiterals) {
         Conflict conflict = checkLiterals(trueLiterals); // may derive new true literals
         if(conflict != null) return conflict;
         if((modelStack.isTrue(literal1) & modelStack.isFalse(literal2)) ||      // true xor false

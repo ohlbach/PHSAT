@@ -33,7 +33,6 @@ public class OrPropagator extends TruthPropagator {
 
     /** the right side literals of the disjunction */
     private final int[] orLiterals;
-
     /**
      * Creates a new OrPropagator.
      * The propagator is automatically added to the corresponding literals in the model stack.
@@ -47,11 +46,11 @@ public class OrPropagator extends TruthPropagator {
                         InfOrEquivalence orEquivalence) {
         assert predicate > 0;
         assert orLiterals.length > 1;  // otherwise it is just an equivalence p = q
-        super(predicate,modelStack, orEquivalence);
+        super(predicate,orLiterals,modelStack, orEquivalence);
         connective = " | ";
         this.orLiterals = orLiterals;
         for(int literal : orLiterals)
-            modelStack.addTruthPropagator(literal, this::propagateLiterals);}
+            modelStack.addTruthPropagator(literal, this::propagateEqLiterals);}
 
     /**
      * Propagates truth assignments on the right side of the disjunction when the
@@ -71,25 +70,8 @@ public class OrPropagator extends TruthPropagator {
      */
     protected Conflict propagatePosPredicate(IntArrayList trueLiterals) {
         assert(modelStack.isTrue(predicate));
-        int unassigned = 0;
-        for(int lit : orLiterals) {
-            if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
-                Conflict conflict = checkByPropagators(lit,trueLiterals);
-                if(conflict != null) return conflict;}
-            if(modelStack.isTrue(lit)) return null; // one true literal is enough
-            if(modelStack.isFalse(lit)) continue;
-            if(unassigned != 0) return null;
-            unassigned = lit;} // two unassigned literals, no decision possible
+        return propagateDisjunctively(1,trueLiterals);}
 
-        if(unassigned == 0) // all are false; contradiction
-            return trackReasoning ? new ConflictAtPropagation(1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
-        Conflict conflict =
-            modelStack.makeTrue(unassigned, // the only unassigned literal must be true.
-                    trackReasoning ? new InfPropagator(1,orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),unassigned,this) : null,trueLiterals);
-        if(conflict != null) return conflict;
-        trueLiterals.add(unassigned);
-        trueLiterals.add(unassigned);
-        return null;}
 
     /**
      * Propagates truth assignments on the right side of the disjunction when the
@@ -107,15 +89,7 @@ public class OrPropagator extends TruthPropagator {
      */
     protected Conflict propagateNegPredicate(IntArrayList trueLiterals) {
         assert(modelStack.isFalse(predicate));
-        for(int lit : orLiterals) {
-            if(modelStack.isTrue(lit)) // all literals must be false.
-                return trackReasoning ? new ConflictAtPropagation(-1, orLiterals,TruthPropagator.getTruths(orLiterals,modelStack),this) : CONFLICT;
-            if(modelStack.isFalse(lit)) continue;
-            Conflict conflict = modelStack.makeTrue(-lit, // all literals must be false.
-                trackReasoning ? new InfPropagator(-1, orLiterals, TruthPropagator.getTruths(orLiterals,modelStack),-lit,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(-lit);}
-        return null;}
+        return propagateConjunctively(-1,trueLiterals);}
 
     /**
      * Propagates truth assignments from the right side of the disjunction to the
@@ -135,7 +109,7 @@ public class OrPropagator extends TruthPropagator {
      * @return a conflict if propagation detects an inconsistency; otherwise
      *         {@code null}
      */
-    protected Conflict propagateLiterals(IntArrayList trueLiterals) {
+    protected Conflict propagateEqLiterals(IntArrayList trueLiterals) {
         boolean allFalse = true;
         for(int lit : orLiterals) { // one of them is true.
             if(modelStack.isUndefined(lit) && modelStack.hasTruthPropagator(lit)) {
