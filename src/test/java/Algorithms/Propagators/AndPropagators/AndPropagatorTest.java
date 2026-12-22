@@ -38,7 +38,6 @@ public class AndPropagatorTest extends TestCase {
         IntArrayList trueLiterals = new IntArrayList();
         mstack.makeTrue(1,null, trueLiterals);
         assertEquals("1,31,32,61,62,99,-100",mstack.toString());
-
     }
         public void testPropagateNegRight1() {
             System.out.println("PropagateNegRight1");
@@ -69,4 +68,16 @@ public class AndPropagatorTest extends TestCase {
         assertFalse(trueLiterals.isEmpty());
         assertEquals("1,10,11,-20,-22",mstack.toString());
     }
-}
+
+    public void testPropagateLiterals() {
+        System.out.println("PropagateLiterals2");
+        ModelStack mstack = new ModelStack(10, true, null, monitor);
+        AndPropagator andPropagator = new AndPropagator(1, new int[]{2, 3}, mstack, null);
+        andPropagator = new AndPropagator(2, new int[]{4, 5}, mstack, null);
+        andPropagator = new AndPropagator(5, new int[]{6, 7}, mstack, null);
+        IntArrayList trueLiterals = new IntArrayList();
+        mstack.makeTrue(-7, null, trueLiterals);
+        assertEquals("-1,-2,-5,-7", mstack.toString());
+        assertEquals("[-5, -2, -1]", trueLiterals.toString());
+    }
+    }

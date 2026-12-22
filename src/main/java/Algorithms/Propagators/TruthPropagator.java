@@ -94,11 +94,25 @@ public abstract class TruthPropagator {
     }
 
     /**
+     * Propagates truth for a newly created propagator.<br>
+     * If one of the literals has already been assigned truth, the propagator is
+     * activated and propagation proceeds.
+     *
+     * @param trueLiterals collects the newly assigned true literals.
+     * @return a detected conflict resulting from propagation, or {@code null} if
+     *         propagation completes without conflict
+     */
+    public Conflict propagateActivate(IntArrayList trueLiterals) {
+        switch (modelStack.sign(predicate)) {
+            case 1: return propagatePosPredicate(trueLiterals);
+            case -1: return propagateNegPredicate(trueLiterals);
+            default: return propagateEqLiterals(trueLiterals);}}
+
+    /**
      * Propagates truth assignments from a positively true predicate to the right-hand
      * side of the represented equivalence.
      *
-     * @param trueLiterals the literals currently known to be true and available for
-     *                     propagation
+     * @param trueLiterals collects the newly assigned true literals.
      * @return a conflict if propagation detects an inconsistent assignment, or null
      *         if no conflict is found
      */
@@ -119,13 +133,28 @@ public abstract class TruthPropagator {
      * Propagates truth assignments from the right-hand side of the represented
      * equivalence to the left-hand predicate.
      *
-     * @param trueLiterals the literals currently known to be true and available for
-     *                     propagation
+     * @param trueLiterals collects the newly assigned true literals.
      * @return a conflict if propagation detects an inconsistent assignment, or null
      *         if no conflict is found
      */
     protected abstract Conflict propagateEqLiterals(IntArrayList trueLiterals);
 
+    /**
+     * Propagates all equivalent literals conjunctively under the supplied sign.
+     * <br>
+     * Examples: p = q &amp r (conjunction, true(p)   sign = 1) all must be true <br>
+     *           p = q | r    (disjunction, false(p) sign = -1) all must be false
+     *           <br>
+     * All equivalent literals are force to become true (sign = 1) or false (sign = -1) <br>
+     * If this causes a conflict then the Conflict object is returned.
+     * <br>
+     * After all literals have been forced to become true or false,
+     * they are propagated by the other propagators.
+     *
+     * @param sign the polarity used to determine the truth value to assign to each equivalent literal
+     * @param trueLiterals the list to which newly forced true literals are appended during propagation
+     * @return the detected conflict, or {@code null} if propagation completes without conflict
+     */
     protected Conflict propagateConjunctively(int sign,IntArrayList trueLiterals) {
          if(blockMe) return null; // left propagation has already been done
         int litsStart = trueLiterals.size();
@@ -147,6 +176,23 @@ public abstract class TruthPropagator {
         blockMe = false;
         return null;}
 
+
+    /**
+     * Propagates all equivalent literals disjunctively under the supplied sign.
+     * <br>
+     * Examples:  p = q | r    (disjunction, true(p) sign = 1) at least one must be true. <br>
+     *            p = q &amp; r (conjunction, false(p) sign = -1) at least one must be false.
+     *           <br>
+     * All unsigned literals are checked to see if they can be forced true/false.<br>
+     * If there is only one literal left unsigned, it is forced true/false.<br>
+     * <br>
+     * After a literal has been forced to become true or false,
+     * it is propagated by the other propagators.
+     *
+     * @param sign the polarity used to determine the truth value to assign to each equivalent literal
+     * @param trueLiterals the list to which newly forced true literals are appended during propagation
+     * @return the detected conflict, or {@code null} if propagation completes without conflict
+     */
     protected Conflict propagateDisjunctively(int sign, IntArrayList trueLiterals) {
         int unassigned = 0;
         for(int literal : eqLiterals) {
