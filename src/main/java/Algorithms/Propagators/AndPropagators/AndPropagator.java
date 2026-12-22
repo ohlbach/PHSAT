@@ -122,10 +122,11 @@ public class AndPropagator extends TruthPropagator {
      * @return a Conflict object if the predicate has the wrong value, otherwise null
      */
     protected Conflict propagateEqLiterals(IntArrayList trueLiterals) {
+        if(blockMe) return null; // right propagation has already been done
         switch(modelStack.sign(predicate)) {
             case 1: return propagatePosPredicate(trueLiterals);
             case -1: return propagateNegPredicate(trueLiterals);}
-        if(blockMe) return null; // right propagation has already been done
+
         Conflict conflict = null;
         boolean makeFalse = false;
         boolean makeTrue = true;

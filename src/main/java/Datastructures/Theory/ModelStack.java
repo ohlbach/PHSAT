@@ -73,23 +73,35 @@ public class ModelStack {
         if(trackReasoning) inferenceSteps = new InferenceStep[predicates+1];
     }
 
-    /** pushes the current model onto the stack.
-     * The current model is copied such that it can be modified without affecting the previous models.
-     * Arrays of previously popped levels are reused.<br>
-     * The propagators are pushed as well.
+    /**
+     * Pushes the current model and propagators onto the stack.
      */
     public void push() {
+        pushModel();
+        pushPropagators();}
+
+    /**
+     * Pops the current model and propagators from the stack.
+     */
+    public void pop() {
+        popModel();
+        popPropagators();}
+
+
+    /** pushes the current model onto the stack.
+     * The current model is copied such that it can be modified without affecting the previous models.
+     * Arrays of previously popped levels are reused.
+     */
+    public void pushModel() {
         if(level == modelStack.size()) modelStack.add(currentModel );
         else modelStack.set(level,currentModel);
         currentModel =  Arrays.copyOf(currentModel, modelSize);
-        pushPropagators();
         ++level;}
 
     /** The last model at the modelStack becomes the new current model.
      * The level is decremented.
-     * The modelStack itself is not modified in order to reuse the storage space.
-     * The propagators are popped as well.*/
-    public void pop() {
+     * The modelStack itself is not modified in order to reuse the storage space.*/
+    public void popModel() {
         assert level > 0;
         currentModel = modelStack.get(level-1);
         popPropagators();

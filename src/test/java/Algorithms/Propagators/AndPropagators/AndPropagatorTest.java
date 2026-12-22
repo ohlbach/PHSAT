@@ -61,7 +61,7 @@ public class AndPropagatorTest extends TestCase {
         mstack.makeTrue(10,null, trueLiterals);
         assertFalse(trueLiterals.isEmpty());
         assertEquals("1,10,11",mstack.toString());
-        mstack.push();
+        mstack.pushModel();
         andPropagator = new AndPropagator(20, new int[]{21, 22}, mstack, null);
         trueLiterals = new IntArrayList();
         mstack.makeTrue(-22,null, trueLiterals);

@@ -31,9 +31,11 @@ import static InferenceSteps.Conflict.CONFLICT;
  */
 public class XorPropagator extends TruthPropagator {
     /** a literal of the XOR relation */
-    final int literal1;
+    private final int literal1;
     /** a literal of the XOR relation */
-    final int literal2;
+    private final int literal2;
+    /** used to return a second result from a method to the calling method.*/
+    private final boolean[] ready = new boolean[]{false};
 
     /**
      * Creates a propagator for an XOR equivalence whose predicate is defined by the
@@ -71,48 +73,37 @@ public class XorPropagator extends TruthPropagator {
     @Override
     protected Conflict propagatePosPredicate(IntArrayList trueLiterals) {
         assert modelStack.isTrue(predicate);
-        Conflict conflict = checkLiterals(trueLiterals);
-        if(conflict != null) return conflict;
-        if(modelStack.isTrue(literal1)) {
-            if(modelStack.isTrue(literal2))
-                return trackReasoning ? new ConflictAtPropagation(1, new int[]{literal1,literal2}, new int[]{1,1},this) : CONFLICT;
-            if(modelStack.isFalse(literal2)) return null;
-            conflict = modelStack.makeTrue(-literal2,
-                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, -literal2,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(-literal2);
-            return null;}
-        if(modelStack.isTrue(literal2)) {
-            if(modelStack.isTrue(literal1))
-                return new ConflictAtPropagation(1, new int[]{literal1,literal2}, new int[]{1,1},this);
-            if(modelStack.isFalse(literal1)) return null;
-            conflict = modelStack.makeTrue(-literal1,
-                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, -literal1,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(-literal1);
-            return null;}
-        if(modelStack.isFalse(literal1)) {
-            if(modelStack.isFalse(literal2))
-                return new ConflictAtPropagation(1, new int[]{literal1,literal2}, new int[]{-1,-1},this);
-            if(modelStack.isTrue(literal2)) return null;
-            conflict = modelStack.makeTrue(literal2,
-                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{-1,1}, literal2,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(literal2);
-            return null;}
-        if(modelStack.isFalse(literal2)) {
-            if(modelStack.isFalse(literal1))
-                return new ConflictAtPropagation(1, new int[]{literal1,literal2}, new int[]{-1,-1},this);
-            if(modelStack.isTrue(literal1)) return null;
-            conflict = modelStack.makeTrue(literal1,
-                    trackReasoning ? new InfPropagator(1, new int[]{literal1,literal2}, new int[]{1,-1}, literal1,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(literal1);
-            return null;}
-        return null;}
+        if(blockMe) return null;
+        Conflict conflict;
+        int sign1 = modelStack.sign(literal1);
+        int sign2 = modelStack.sign(literal2);
+        if(sign1 == 0 && sign2 == 0) {
+            if(modelStack.truthPropagatorsSize(literal1) > 1) {
+                conflict = checkByPropagators(literal1,trueLiterals);
+                if(conflict == null) sign1 = modelStack.sign(literal1);
+                else return conflict;}
+            if(modelStack.truthPropagatorsSize(literal2) > 1) {
+                conflict = checkByPropagators(literal2,trueLiterals);
+                if(conflict == null) sign2 = modelStack.sign(literal2);
+                else return conflict;}}
+
+        if(sign1 == 0 && sign2 == 0) return null; // no inference possible
+        if(sign1 != 0 && sign1 == sign2) // same truth value: conflict
+            return trackReasoning ? new ConflictAtPropagation(1, eqLiterals, new int[]{sign1,sign2},this) : CONFLICT;;
+
+        int literal = sign1 == 0 ? -sign2*literal1 : -sign1*literal2;
+        blockMe = true;
+        trueLiterals.add(literal);
+        conflict = modelStack.makeTrue(literal,
+                trackReasoning ? new InfPropagator(1, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
+        blockMe = false;
+        return conflict;}
+
+
 
     /**
      * Propagates the consequences of the XOR predicate being false to its operand literals.
+     * <br>
      * When the predicate is false, the two operand literals must have the same truth value.
      * If one operand is assigned, this method infers the matching assignment for the other
      * operand when possible. If both operands are assigned with opposite truth values, a
@@ -124,45 +115,33 @@ public class XorPropagator extends TruthPropagator {
     @Override
     protected Conflict propagateNegPredicate(IntArrayList trueLiterals) {
         assert modelStack.isFalse(predicate);
-        Conflict conflict = checkLiterals(trueLiterals);
-        if(conflict != null) return conflict;
-        if(modelStack.isTrue(literal1)) { // false = true xor true is required
-            if(modelStack.isFalse(literal2))
-                return new ConflictAtPropagation(-1, new int[]{literal1,literal2}, new int[]{1,-1},this);
-            if(modelStack.isTrue(literal2)) return null;
-            conflict = modelStack.makeTrue(literal2,
-                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{1,1}, literal2,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(literal2);
-            return null;}
-        if(modelStack.isTrue(literal2)) { // false = true xor true is required
-            if(modelStack.isFalse(literal1))
-                return new ConflictAtPropagation(-1, new int[]{literal1,literal2}, new int[]{-1,1},this);
-            if(modelStack.isTrue(literal1)) return null;
-            conflict = modelStack.makeTrue(literal1,
-                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{1,1}, literal1,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(literal1);
-            return null;}
-        if(modelStack.isFalse(literal1)) {
-            if(modelStack.isTrue(literal2))
-                return new ConflictAtPropagation(-1, new int[]{literal1,literal2}, new int[]{-1,1},this);
-            if(modelStack.isFalse(literal2)) return null;
-            conflict = modelStack.makeTrue(-literal2,
-                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{-1,-1}, -literal2,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(-literal2);
-            return null;}
-        if(modelStack.isFalse(literal2)) {
-            if(modelStack.isTrue(literal1))
-                return new ConflictAtPropagation(-1, new int[]{literal1,literal2}, new int[]{1,-1},this);
-            if(modelStack.isFalse(literal1)) return null;
-            conflict = modelStack.makeTrue(-literal1,
-                    trackReasoning ? new InfPropagator(-1, new int[]{literal1,literal2}, new int[]{-1,-1}, -literal1,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(-literal1);
-            return null;}
-        return null;}
+        if(blockMe) return null;
+        Conflict conflict;
+        int sign1 = modelStack.sign(literal1);
+        int sign2 = modelStack.sign(literal2);
+        if(sign1 == 0 && sign2 == 0) {
+            if(modelStack.truthPropagatorsSize(literal1) > 1) {
+                conflict = checkByPropagators(literal1,trueLiterals);
+                if(conflict == null) sign1 = modelStack.sign(literal1);
+                else return conflict;}
+            if(modelStack.truthPropagatorsSize(literal2) > 1) {
+                conflict = checkByPropagators(literal2,trueLiterals);
+                if(conflict == null) sign2 = modelStack.sign(literal2);
+                else return conflict;}}
+
+        if(sign1 == 0 && sign2 == 0) return null; // no inference possible
+        if(sign1 != 0 && sign1 != sign2) // different truth value: conflict
+            return trackReasoning ? new ConflictAtPropagation(-1, eqLiterals, new int[]{sign1,sign2},this) : CONFLICT;;
+
+        int literal = sign1 == 0 ? sign2*literal1 : sign1*literal2;
+        blockMe = true;
+        trueLiterals.add(literal);
+        conflict = modelStack.makeTrue(literal,
+                trackReasoning ? new InfPropagator(-1, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
+        blockMe = false;
+        return conflict;
+    }
+
 
     /**
      * Propagates the value of the XOR predicate from the current assignments of its
@@ -175,51 +154,32 @@ public class XorPropagator extends TruthPropagator {
      * @return the detected conflict, or {@code null} if no conflict is found or no propagation is possible
      */
     protected Conflict propagateEqLiterals(IntArrayList trueLiterals) {
-        Conflict conflict = checkLiterals(trueLiterals); // may derive new true literals
-        if(conflict != null) return conflict;
-        if((modelStack.isTrue(literal1) & modelStack.isFalse(literal2)) ||      // true xor false
-                (modelStack.isFalse(literal1) & modelStack.isTrue(literal2))) { // false xor true
-            if(modelStack.isTrue(predicate)) return null;                       // yields true
-            if(modelStack.isFalse(predicate))                                   // can't be
-                return new ConflictAtPropagation(-1, new int[]{literal1,literal2},
-                        new int[]{modelStack.sign(literal1),modelStack.sign(literal2)},this);
-            conflict = modelStack.makeTrue(predicate,
-                    trackReasoning ? new InfPropagator(0,new int[]{literal1,literal2}, new int[]{modelStack.sign(literal1),modelStack.sign(literal2)}, predicate,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(predicate);}
-        if((modelStack.isTrue(literal1) & modelStack.isTrue(literal2)) ||       // true xor true
-                (modelStack.isFalse(literal1) & modelStack.isFalse(literal2))) {// false xor false
-            if(modelStack.isFalse(predicate)) return null;                      // yields false
-            if(modelStack.isTrue(predicate))                                    // can't be
-                return trackReasoning ? new ConflictAtPropagation(-1, new int[]{literal1,literal2},
-                        new int[]{modelStack.sign(literal1),modelStack.sign(literal2)},this) : CONFLICT;
-            conflict = modelStack.makeTrue(-predicate,
-                    trackReasoning ? new InfPropagator(0,new int[]{literal1,literal2}, new int[]{modelStack.sign(literal1),modelStack.sign(literal2)}, -predicate,this) : null,trueLiterals);
-            if(conflict != null) return conflict;
-            trueLiterals.add(-predicate);}
-        return null;}  // no decision possible
+        if(blockMe) return null; // right propagation has already been done
+        switch(modelStack.sign(predicate)) {
+            case  1: return propagatePosPredicate(trueLiterals);
+            case -1: return propagateNegPredicate(trueLiterals);}
 
-    /**
-     * Checks the configured XOR operand literals for additional propagation opportunities.
-     * For each operand literal that is currently undefined and has an associated truth
-     * propagator, this method delegates to the propagator-based check. If that check
-     * detects a conflict, the conflict is returned immediately. Any literals inferred
-     * during the check are added to the supplied collection.
-     * <br>
-     * Example: p == q xor r, q == s, s == r<br>
-     * When p and r are true, q must be false. But then r must also be false, which is a conflict.
-     * Therefore, a choice p = true must be revised.
-     *
-     * @param trueLiterals the collection to which newly inferred true literals are added
-     * @return the detected conflict, or {@code null} if no conflict is found
-     */
-    private Conflict checkLiterals(IntArrayList trueLiterals) {
-        if(modelStack.isUndefined(literal1) && modelStack.hasTruthPropagator(literal1)) {
-            Conflict conflict = checkByPropagators(literal1,trueLiterals);
-            if(conflict != null) return conflict;}
-        if(modelStack.isUndefined(literal2) && modelStack.hasTruthPropagator(literal2)) {
-            return checkByPropagators(literal2,trueLiterals);}
-        return null;}
+        Conflict conflict;
+        int sign1 = modelStack.sign(literal1);
+        int sign2 = modelStack.sign(literal2);
+        if(sign1 == 0 && modelStack.truthPropagatorsSize(literal1) > 1) {
+            conflict = checkByPropagators(literal1,trueLiterals);
+            if(conflict == null) sign1 = modelStack.sign(literal1);
+            else return conflict;}
+        if(sign2 == 0 && modelStack.truthPropagatorsSize(literal2) > 1) {
+            conflict = checkByPropagators(literal2,trueLiterals);
+            if(conflict == null) sign2 = modelStack.sign(literal2);
+            else return conflict;}
+
+        if(sign1 == 0 || sign2 == 0) return null; // no decision possible
+        int pred = sign1 == -sign2 ? predicate : -predicate;
+        blockMe = true;
+        trueLiterals.add(pred);
+        conflict = modelStack.makeTrue(pred,
+                        trackReasoning ? new InfPropagator(0, eqLiterals, new int[]{sign1, sign2}, pred, this) : null, trueLiterals);
+        blockMe = false;
+        return conflict;}
+
 
     /**
      * Returns a string representation of this expression using the specified symbol table

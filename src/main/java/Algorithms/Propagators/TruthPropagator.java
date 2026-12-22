@@ -247,20 +247,20 @@ public abstract class TruthPropagator {
         IntArrayList posDerived = new IntArrayList();
         IntArrayList negDerived = new IntArrayList();
         InferenceStep[] posSteps = null; InferenceStep[] negSteps = null;
-        modelStack.push();
+        modelStack.pushModel();
         Conflict posConflict = modelStack.makeTrue(literal, null,posDerived);
         if(posConflict == null && trackReasoning) { // save inference steps before pop
             posSteps = new InferenceStep[posDerived.size()];
             for(int i = 0; i < posDerived.size(); i++) {
                 posSteps[i] = modelStack.getInferenceStep(posDerived.getInt(i));}}
-        modelStack.pop();
-        modelStack.push();
+        modelStack.popModel();
+        modelStack.pushModel();
         Conflict negConflict = modelStack.makeTrue(-literal, null, negDerived);
         if(negConflict == null && trackReasoning) { // save inference steps before pop
             negSteps = new InferenceStep[negDerived.size()];
             for(int i = 0; i < negDerived.size(); i++) {
                 negSteps[i] = modelStack.getInferenceStep(negDerived.getInt(i));}}
-        modelStack.pop();
+        modelStack.popModel();
         if(posConflict != null && negConflict != null) // contradiction
             return trackReasoning ? new ConflictTrueFalse(literal, posConflict, negConflict) : CONFLICT;
         if(posConflict == null && negConflict == null) { // commonly derived literals become true
