@@ -67,6 +67,7 @@ public abstract class TruthPropagator {
     public String connective;
     protected boolean blockMe = false;
 
+    protected boolean singleModelSearch = false;
 
     /**
      * Creates a truth propagator for the specified predicate and registers it with the

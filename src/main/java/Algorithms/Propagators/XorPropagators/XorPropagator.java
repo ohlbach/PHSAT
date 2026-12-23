@@ -1,6 +1,7 @@
 package Algorithms.Propagators.XorPropagators;
 
 import Algorithms.Propagators.ConflictAtPropagation;
+import Algorithms.Propagators.ConflictTrueFalse;
 import Algorithms.Propagators.InfPropagator;
 import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Symboltable;
@@ -77,28 +78,63 @@ public class XorPropagator extends TruthPropagator {
         Conflict conflict;
         int sign1 = modelStack.sign(literal1);
         int sign2 = modelStack.sign(literal2);
-        if(sign1 == 0 && sign2 == 0) {
-            if(modelStack.truthPropagatorsSize(literal1) > 1) {
-                conflict = checkByPropagators(literal1,trueLiterals);
-                if(conflict == null) sign1 = modelStack.sign(literal1);
-                else return conflict;}
-            if(modelStack.truthPropagatorsSize(literal2) > 1) {
-                conflict = checkByPropagators(literal2,trueLiterals);
-                if(conflict == null) sign2 = modelStack.sign(literal2);
-                else return conflict;}}
+        if(sign1 != 0) {
+            if(sign1 == sign2) // both true or both false: conflict
+                return trackReasoning ? new ConflictAtPropagation(1, eqLiterals, new int[]{sign1,sign2},this) : CONFLICT;
+            if (sign2 != 0 & sign1 != sign2) return null;} // condition satisfied
 
-        if(sign1 == 0 && sign2 == 0) return null; // no inference possible
-        if(sign1 != 0 && sign1 == sign2) // same truth value: conflict
-            return trackReasoning ? new ConflictAtPropagation(1, eqLiterals, new int[]{sign1,sign2},this) : CONFLICT;;
-
-        int literal = sign1 == 0 ? -sign2*literal1 : -sign1*literal2;
+        if(sign1 != 0 || sign2 != 0) {
+            int literal = sign1 == 0 ? -sign2*literal1 : -sign1*literal2;
+            blockMe = true;
+            trueLiterals.add(literal);
+            conflict = modelStack.makeTrue(literal,
+                    trackReasoning ? new InfPropagator(1, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
+            blockMe = false;
+            if(conflict != null) return conflict;}
         blockMe = true;
-        trueLiterals.add(literal);
-        conflict = modelStack.makeTrue(literal,
-                trackReasoning ? new InfPropagator(1, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
+        conflict = findInteralTruths(trueLiterals);
         blockMe = false;
         return conflict;}
 
+    private Conflict findInteralTruths(IntArrayList trueLiterals) {
+        if(modelStack.truthPropagatorsSize(literal1) <= 1 || modelStack.truthPropagatorsSize(literal2) <= 1)
+            return null;
+        ready[0] = false;
+        IntArrayList internalTrueLiterals1 = new IntArrayList(new int[]{literal1,-literal2});
+        Conflict conflict1 = tryCase(literal1, -literal2, trueLiterals,internalTrueLiterals1);
+        if(ready[0]) return null;
+        IntArrayList internalTrueLiterals2 = new IntArrayList(new int[]{-literal1,literal2});
+        Conflict conflict2 = tryCase(-literal1, literal2,trueLiterals, internalTrueLiterals2);
+        if(ready[0]) return null;
+
+        if(conflict1 != null && conflict2 != null)  return new ConflictTrueFalse(predicate, conflict1, conflict2);
+        if(conflict1 == null && conflict2 == null) {
+            for(int literal : internalTrueLiterals1) {
+                if(internalTrueLiterals2.contains(literal))
+                    trueLiterals.add(literal);
+                modelStack.makeTrue(literal,null);}
+            return null;}
+        IntArrayList internalTrueLiterals = (conflict1 == null) ? internalTrueLiterals1 : internalTrueLiterals2;
+        trueLiterals.addAll(internalTrueLiterals);
+        for(int literal : internalTrueLiterals) modelStack.makeTrue(literal,null);
+        return null;}
+
+    private Conflict tryCase(int literal1, int literal2, IntArrayList trueLiterals, IntArrayList internalTrueLiterals) {
+        modelStack.pushModel();
+        modelStack.makeTrue(literal1,null);
+        modelStack.makeTrue(literal2,null);
+        Conflict conflict1 = modelStack.propagate(literal1,internalTrueLiterals);
+        Conflict conflict2 = modelStack.propagate(literal2,internalTrueLiterals);
+        modelStack.popModel();
+        if(conflict1 != null) return conflict1;
+        if(conflict2 != null) return conflict2;
+        if(singleModelSearch) {
+            trueLiterals.addAll(internalTrueLiterals);
+            for(int literal : internalTrueLiterals) {
+                modelStack.makeTrue(literal,null);}
+            ready[0] = true;
+            return null;}
+        return null;}
 
 
     /**
