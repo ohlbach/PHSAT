@@ -160,7 +160,7 @@ public class ModelStack {
     public void makeTrue(int literal, InferenceStep inferenceStep) {
         assert isUndefined(literal);
         set(Math.abs(literal), literal > 0 ? 3 : 2);
-        if(trackReasoning) inferenceSteps[Math.abs(literal)] = inferenceStep;
+        if(trackReasoning && inferenceStep != null) inferenceSteps[Math.abs(literal)] = inferenceStep;
     }
 
     /**

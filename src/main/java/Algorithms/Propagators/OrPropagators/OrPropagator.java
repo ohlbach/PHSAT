@@ -1,6 +1,5 @@
 package Algorithms.Propagators.OrPropagators;
 
-import Algorithms.Propagators.InfPropagator;
 import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
@@ -28,9 +27,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
  */
 public class OrPropagator extends TruthPropagator {
 
-    /** the right side literals of the disjunction */
-    private final int[] orLiterals;
-    /**
+     /**
      * Creates a new OrPropagator.
      * The propagator is automatically added to the corresponding literals in the model stack.
      *
@@ -44,10 +41,7 @@ public class OrPropagator extends TruthPropagator {
         assert predicate > 0;
         assert orLiterals.length > 1;  // otherwise it is just an equivalence p = q
         super(predicate,orLiterals,modelStack, orEquivalence);
-        connective = " | ";
-        this.orLiterals = orLiterals;
-        for(int literal : orLiterals)
-            modelStack.addTruthPropagator(literal, this::propagateEqLiterals);}
+        connective = " | ";}
 
     /**
      * Propagates truth assignments on the right side of the disjunction when the
@@ -88,63 +82,6 @@ public class OrPropagator extends TruthPropagator {
         assert(modelStack.isFalse(predicate));
         return propagateConjunctively(-1,trueLiterals);}
 
-    /**
-     * Propagates truth assignments from the right side of the disjunction to the
-     * left side predicate.
-     * <br>
-     * Checks the disjunction literals for a known true value. If an undefined
-     * literal has registered truth propagators, those propagators are consulted for
-     * implied conflicts or derived assignments. When any right side literal is true,
-     * the left side predicate must also be true. If the predicate is already false,
-     * a conflict is returned.
-     * If all right side literals are false, the predicate must be false.<br>
-     * If the predicate is undefined, it is made true/false and
-     * added to the supplied collection of newly true literals.
-     *
-     * @param trueLiterals the collection to which the predicate and any literals
-     *                     derived during propagation are added when made true
-     * @return a conflict if propagation detects an inconsistency; otherwise
-     *         {@code null}
-     */
-    protected Conflict propagateEqLiterals(IntArrayList trueLiterals) {
-        if(blockMe) return null; // right propagation has already been done
-        switch(modelStack.sign(predicate)) {
-            case 1: return propagatePosPredicate(trueLiterals);
-            case -1: return propagateNegPredicate(trueLiterals);}
-
-        Conflict conflict;
-        boolean undefined = false;
-
-        for(int literal : eqLiterals) { // a first cheap check
-            switch(modelStack.sign(literal)) {
-                case 1: return null; // one true literal is enough
-                case 0: undefined = true;}}
-
-        if(!undefined) {  // all literals are false
-            blockMe = true;
-            trueLiterals.add(-predicate);
-            conflict = modelStack.makeTrue(-predicate, // predicate must be false as well
-                    trackReasoning ? new InfPropagator(0, eqLiterals, TruthPropagator.getTruths(eqLiterals,modelStack), -predicate,this) : null,trueLiterals);
-            blockMe = false;
-            return conflict;}
-
-        undefined = false;
-        for(int literal: eqLiterals) { // truth values possibly derivable by other equivalences
-            if(modelStack.isUndefined(literal) && modelStack.truthPropagatorsSize(literal) > 1) {
-                conflict = checkByPropagators(literal,trueLiterals);
-                if(conflict != null) return conflict;}
-            switch(modelStack.sign(literal)) {
-                case 1: return null; // one true literal is enough
-                case 0: undefined = true;}}
-        if(!undefined) {     // all literals are false
-            blockMe = true;
-            trueLiterals.add(-predicate);
-            conflict = modelStack.makeTrue(-predicate, // predicate must be false as well
-                    trackReasoning ? new InfPropagator(0, eqLiterals, TruthPropagator.getTruths(eqLiterals,modelStack), -predicate,this) : null,trueLiterals);
-            blockMe = false;
-            return conflict;}
-        return null;}
-
 
 
 
@@ -154,5 +91,5 @@ public class OrPropagator extends TruthPropagator {
       * @return a string representation of this equivalence
      */
     public String toString() {
-        return toString(orLiterals);}
+        return toString(eqLiterals);}
 }

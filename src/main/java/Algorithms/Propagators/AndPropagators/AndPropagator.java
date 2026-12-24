@@ -1,13 +1,9 @@
 package Algorithms.Propagators.AndPropagators;
 
-import Algorithms.Propagators.ConflictAtPropagation;
-import Algorithms.Propagators.InfPropagator;
 import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-
-import static InferenceSteps.Conflict.CONFLICT;
 
 /**
  * Propagates truth assignments for an AND-style equivalence between a predicate
@@ -32,8 +28,6 @@ import static InferenceSteps.Conflict.CONFLICT;
  */
 public class AndPropagator extends TruthPropagator {
 
-    /** the right hand side literals of the and-gate */
-   final int[] andLiterals;
      /**
      * Creates a propagator for an equivalence between a predicate and a
      * conjunction of literals.
@@ -53,10 +47,7 @@ public class AndPropagator extends TruthPropagator {
                          InfAndEquivalence andEquivalence) {
         assert predicate > 0;
         super(predicate,andLiterals,modelStack, andEquivalence);
-        connective = " & ";
-        this.andLiterals = andLiterals;
-        for(int literal : andLiterals)
-            modelStack.addTruthPropagator(literal, this::propagateEqLiterals);}
+        connective = " & ";}
 
     /**
      * Indicates whether this propagator represents a direct equivalence between the
@@ -65,7 +56,7 @@ public class AndPropagator extends TruthPropagator {
      * @return true if the conjunction contains exactly one literal, false otherwise
      */
     public boolean isEquivalence() {
-            return andLiterals.length == 1;}
+            return eqLiterals.length == 1;}
 
     /**
      * Propagates truth from the positive predicate to the literals in the conjunction.
@@ -110,61 +101,6 @@ public class AndPropagator extends TruthPropagator {
         assert(modelStack.isFalse(predicate));
         return propagateDisjunctively(-1,trueLiterals);}
 
-    /**
-     * Propagates truth from the conjunction literals to the predicate.
-     * If all literals in the conjunction are true, the predicate must also be true.<br>
-     * If at least one literal is false the predicate must also be false.<br>
-     * If the predicate is unassigned, it is made true/false and added to the supplied
-     * list of propagated literals. If the predicate has already the wrong value, a Conflict
-     * object is returned.
-     *
-     * @param trueLiterals the list to which the predicate is added when it is newly propagated as true
-     * @return a Conflict object if the predicate has the wrong value, otherwise null
-     */
-    protected Conflict propagateEqLiterals(IntArrayList trueLiterals) {
-        if(blockMe) return null; // right propagation has already been done
-        switch(modelStack.sign(predicate)) {
-            case 1: return propagatePosPredicate(trueLiterals);
-            case -1: return propagateNegPredicate(trueLiterals);}
-
-        Conflict conflict = null;
-        boolean makeFalse = false;
-        boolean makeTrue = true;
-
-        for(int literal : andLiterals) { // a first cheap check
-            int sign = modelStack.sign(literal);
-            if(sign == -1) {makeFalse = true; makeTrue = false; break;}
-            if(sign == 0) makeTrue = false;}
-
-        if(!(makeTrue | makeFalse)) {
-            for(int literal: andLiterals) { // truth values possibly derivable by other equivalences
-                if(modelStack.isUndefined(literal) && modelStack.truthPropagatorsSize(literal) > 1) {
-                    conflict = checkByPropagators(literal,trueLiterals);
-                    if(conflict != null) return conflict;}
-                int sign = modelStack.sign(literal);
-                if(sign == -1) {makeFalse = true; makeTrue = false; break;}
-                if(sign == 0) makeTrue = false;}}
-
-        if(makeTrue) {
-            switch (modelStack.sign(predicate)) {
-                case 1: return null;
-                case -1: return trackReasoning ? new ConflictAtPropagation(-1, andLiterals,TruthPropagator.getTruths(andLiterals,modelStack),this) : CONFLICT;}
-            trueLiterals.add(predicate);
-            blockMe = true;
-            conflict = modelStack.makeTrue(predicate,
-                    trackReasoning ? new InfPropagator(0, andLiterals, TruthPropagator.getTruths(andLiterals,modelStack), predicate,this) : null,trueLiterals);
-            blockMe = false;}
-
-        if(makeFalse) {
-            switch (modelStack.sign(predicate)) {
-                case -1: return null;
-                case 1: return trackReasoning ? new ConflictAtPropagation(1, andLiterals, TruthPropagator.getTruths(andLiterals, modelStack), this) : CONFLICT;}
-            trueLiterals.add(-predicate);
-            blockMe = true;
-            conflict = modelStack.makeTrue(-predicate,
-                trackReasoning ? new InfPropagator(0, andLiterals, TruthPropagator.getTruths(andLiterals,modelStack), -predicate,this) : null,trueLiterals);
-            blockMe = false;}
-        return conflict;}
 
     /**
      * Returns a string representation of this equivalence using the specified symbol table
@@ -173,7 +109,7 @@ public class AndPropagator extends TruthPropagator {
      * @return a string representation of this equivalence
      */
     public String toString() {
-        return toString(andLiterals);}
+        return toString(eqLiterals);}
 
 
 
