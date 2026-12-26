@@ -58,39 +58,6 @@ public class XorPropagator extends TruthPropagator {
         this.literal2 = literal2;
     }
 
-    /**
-     * Propagates the consequences of the XOR predicate being true to its operand literals.
-     * When the predicate is true, the two operand literals must have opposite truth values.
-     * If one operand is already assigned, this method infers the opposite assignment for
-     * the other operand when possible. If both operands are assigned inconsistently with
-     * the XOR constraint, a conflict is returned.
-     *
-     * @param trueLiterals the collection to which newly inferred true literals are added
-     * @return the detected conflict, or {@code null} if propagation completes without conflict
-     */
-    @Override
-    protected Conflict propagatePosPredicate(IntArrayList trueLiterals) {
-        assert modelStack.isTrue(predicate);
-        if(blockMe) return null;
-        Conflict conflict;
-        int sign1 = modelStack.sign(literal1);
-        int sign2 = modelStack.sign(literal2);
-        if (sign1 == -sign2) return null; // condition satisfied
-        if(sign1 != 0 && sign1 == sign2) // both true or both false: conflict
-            return trackReasoning ? new ConflictAtPropagation(1, eqLiterals, new int[]{sign1,sign2},this) : CONFLICT;
-
-        if(sign1 != 0 || sign2 != 0) {
-            int literal = sign1 == 0 ? -sign2*literal1 : -sign1*literal2;
-            blockMe = true;
-            trueLiterals.add(literal);
-            conflict = modelStack.makeTrue(literal,
-                    trackReasoning ? new InfPropagator(1, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
-            blockMe = false;
-            return conflict;}
-        blockMe = true; // both literals are unassigned. Try propagator-internal inferences.
-        conflict = tryBothCases(1,-1,trueLiterals);
-        blockMe = false;
-        return conflict;}
 
     /**
      * Searches for truth assignments that can be derived by comparing the consequences of
@@ -159,42 +126,50 @@ public class XorPropagator extends TruthPropagator {
         return null;}
 
 
-    /**
-     * Propagates the consequences of the XOR predicate being false to its operand literals.
-     * <br>
-     * When the predicate is false, the two operand literals must have the same truth value.
-     * If one operand is assigned, this method infers the matching assignment for the other
-     * operand when possible. If both operands are assigned with opposite truth values, a
-     * conflict is returned.
-     *
-     * @param trueLiterals the collection to which newly inferred true literals are added
-     * @return the detected conflict, or {@code null} if propagation completes without conflict
-     */
-    @Override
-    protected Conflict propagateNegPredicate(IntArrayList trueLiterals) {
-        assert modelStack.isFalse(predicate);
+    protected Conflict propagatePredicate(IntArrayList trueLiterals) {
+        assert !modelStack.isUndefined(predicate);
         if(blockMe) return null;
         Conflict conflict;
+        int sign = modelStack.sign(predicate);
         int sign1 = modelStack.sign(literal1);
         int sign2 = modelStack.sign(literal2);
-        if(sign1 == -sign2) // different signs: conflict
-            return trackReasoning ? new ConflictAtPropagation(-1, eqLiterals, new int[]{sign1,sign2},this) : CONFLICT;
-        if(sign1 != 0  && sign1 == sign2) return null; // condition  satisfied
+        if(sign1 == sign2*sign)
+            return trackReasoning ? new ConflictAtPropagation(sign, eqLiterals, new int[]{sign1,sign2},this) : CONFLICT;
+        if(sign1 != 0  && sign1 != sign2*sign) return null; // condition  satisfied
 
         if(sign1 != 0 || sign2 != 0) {
-            int literal = sign1 == 0 ? sign2*literal1 : sign1*literal2;
+            int literal = -(sign1 == 0 ? sign2*literal1 : sign1*literal2)*sign;
             blockMe = true;
             trueLiterals.add(literal);
             conflict = modelStack.makeTrue(literal,
-                    trackReasoning ? new InfPropagator(-1, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
+                    trackReasoning ? new InfPropagator(sign, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
             blockMe = false;
             return conflict;}
-        blockMe = true;
-        conflict = tryBothCases(1,1,trueLiterals);
-        blockMe = false;
-        return conflict;}
+        return null;}
 
-
+    /**
+     * Propagates truth assignments from the right-hand side of the represented
+     * equivalence to the left-hand predicate.
+     *
+     * @param trueLiterals collects the newly assigned true literals.
+     * @return a conflict if propagation detects an inconsistent assignment, or null
+     *         if no conflict is found
+     */
+    @Override
+    protected Conflict propagateEqLiterals(IntArrayList trueLiterals){
+        if(!modelStack.isUndefined(predicate)) return propagatePredicate(trueLiterals);
+        int sign1 = modelStack.sign(literal1);
+        int sign2 = modelStack.sign(literal2);
+        if(sign1 != 0 && sign2 != 0) {
+            blockMe = true;
+            int sign = -sign1 * sign2; // if both literals are positive then the predicate must become negative.
+            int literal = sign*predicate;
+            trueLiterals.add(literal);
+            Conflict conflict = modelStack.makeTrue(literal,
+                    trackReasoning ? new InfPropagator(sign, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
+            blockMe = false;
+            return conflict;}
+        return null;}
 
 
 

@@ -89,8 +89,7 @@ public abstract class TruthPropagator {
         this.sourceStep = sourceStep;
         this.monitor = modelStack.monitor;
         this.symboltable = modelStack.symboltable;
-        modelStack.addTruthPropagator(predicate,(IntArrayList literals) ->
-                modelStack.isTrue(predicate) ? propagatePosPredicate(literals) : propagateNegPredicate(literals));
+        modelStack.addTruthPropagator(predicate, this::propagatePredicate);
         for(int literal : eqLiterals)
             modelStack.addTruthPropagator(literal, this::propagateEqLiterals);
     }
@@ -106,45 +105,14 @@ public abstract class TruthPropagator {
      */
     public Conflict propagateActivate(IntArrayList trueLiterals) {
         switch (modelStack.sign(predicate)) {
-            case 1: return propagatePosPredicate(trueLiterals);
-            case -1: return propagateNegPredicate(trueLiterals);
+            case 1: return propagatePredicate(trueLiterals);
+            case -1: return propagatePredicate(trueLiterals);
             default: return propagateEqLiterals(trueLiterals);}}
 
-    /**
-     * Propagates truth assignments from a positively true predicate to the right-hand
-     * side of the represented equivalence.
-     *
-     * @param trueLiterals collects the newly assigned true literals.
-     * @return a conflict if propagation detects an inconsistent assignment, or null
-     *         if no conflict is found
-     */
-    protected abstract Conflict propagatePosPredicate(IntArrayList trueLiterals);
 
-    /**
-     * Propagates truth assignments from a false predicate to the right-hand side of
-     * the represented equivalence.
-     *
-     * @param trueLiterals the literals currently known to be true and available for
-     *                     propagation
-     * @return a conflict if propagation detects an inconsistent assignment, or null
-     *         if no conflict is found
-     */
-    protected abstract Conflict propagateNegPredicate(IntArrayList trueLiterals);
+    protected abstract Conflict propagatePredicate(IntArrayList trueLiterals);
+    protected abstract Conflict propagateEqLiterals(IntArrayList trueLiterals);
 
-    /**
-     * Propagates truth assignments from the right-hand side of the represented
-     * equivalence to the left-hand predicate.
-     *
-     * @param trueLiterals collects the newly assigned true literals.
-     * @return a conflict if propagation detects an inconsistent assignment, or null
-     *         if no conflict is found
-     */
-    protected Conflict propagateEqLiterals(IntArrayList trueLiterals){
-        switch(modelStack.sign(predicate)) {
-            case  1: return propagatePosPredicate(trueLiterals);
-            case -1: return propagateNegPredicate(trueLiterals);}
-        return tryCases(predicate,trueLiterals);
-    }
 
     /**
      * Propagates all equivalent literals conjunctively under the supplied sign.
@@ -152,7 +120,7 @@ public abstract class TruthPropagator {
      * Examples: p = q &amp r (conjunction, true(p)   sign = 1) all must be true <br>
      *           p = q | r    (disjunction, false(p) sign = -1) all must be false
      *           <br>
-     * All equivalent literals are force to become true (sign = 1) or false (sign = -1) <br>
+     * All equivalent literals are forced to become true (sign = 1) or false (sign = -1) <br>
      * If this causes a conflict then the Conflict object is returned.
      * <br>
      * After all literals have been forced to become true or false,
@@ -169,12 +137,11 @@ public abstract class TruthPropagator {
         for(int literal : eqLiterals) {
             switch(modelStack.sign(literal)*sign) {
                 case 1: continue;
-                case -1:
-                    blockMe = false;
-                    return trackReasoning ? new ConflictAtPropagation(predSign, eqLiterals,TruthPropagator.getTruths(eqLiterals,modelStack),this) : CONFLICT;}
+                case -1: return trackReasoning ? new ConflictAtPropagation(predSign, eqLiterals,TruthPropagator.getTruths(eqLiterals,modelStack),this) : CONFLICT;}
+            trueLiterals.add(literal*sign);
             modelStack.makeTrue(literal*sign,
-                    trackReasoning ? new InfPropagator(predSign, eqLiterals,TruthPropagator.getTruths(eqLiterals,modelStack), literal*sign,this) : null);
-            trueLiterals.add(literal*sign);}
+                    trackReasoning ? new InfPropagator(predSign, eqLiterals,TruthPropagator.getTruths(eqLiterals,modelStack), literal*sign,this) : null);}
+
         int litsEnd = trueLiterals.size();
         blockMe = true; // left propagation must be stopped
         for(int i = litsStart; i < litsEnd; i++) { // now all propagations are started
@@ -191,8 +158,10 @@ public abstract class TruthPropagator {
      * Examples:  p = q | r    (disjunction, true(p) sign = 1) at least one must be true. <br>
      *            p = q &amp; r (conjunction, false(p) sign = -1) at least one must be false.
      *           <br>
-     * All unsigned literals are checked to see if they can be forced true/false.<br>
-     * If there is only one literal left unsigned, it is forced true/false.<br>
+     * If there is one true/false literal nothing else happens.<br>
+     * If all literals are false/true a Conflict is returned.<br>
+     * All undefined literals are checked to see if they are forced true/false
+     * by the equivalences only.<br>
      * <br>
      * After a literal has been forced to become true or false,
      * it is propagated by the other propagators.
@@ -202,32 +171,20 @@ public abstract class TruthPropagator {
      * @return the detected conflict, or {@code null} if propagation completes without conflict
      */
     protected Conflict propagateDisjunctively(int sign, IntArrayList trueLiterals) {
-        int predSign = modelStack.sign(predicate);
-        boolean undefined = false;
+        if(blockMe) return null;
+        int undefined = 0;
         for(int literal : eqLiterals) {
             switch(modelStack.sign(literal)*sign) {
                 case 1: return null; // one true/false literal is sufficient.
-                case 0: undefined = true;}}
-        if(!undefined)  // all literals are false/true, but the predicate is true/false.
-            return trackReasoning ? new ConflictAtPropagation(predSign, eqLiterals,TruthPropagator.getTruths(eqLiterals,modelStack),this) : CONFLICT;
+                case 0: if(undefined != 0) return null; else undefined = literal;}}
 
-        Conflict conflict;
-        // one undefined literal must be forced true/false.
-        for(int literal : eqLiterals) { // literals may be derivable by the equivalences only
-            if(modelStack.isUndefined(literal)) {
-                modelStack.pushModel();
-                IntArrayList newTrueLiterals = new IntArrayList(new int[]{literal*sign});
-                blockMe = true;
-                conflict = modelStack.makeTrue(literal*sign, null,newTrueLiterals);
-                blockMe = false;
-                modelStack.popModel();
-                if(conflict == null) {
-                    for(int lit:newTrueLiterals) {
-                        modelStack.makeTrue(lit,null);} // propagation has already been done
-                    return null;}}}
-
-        // all literals are false/true, but the predicate is true/false.
-        return trackReasoning ? new ConflictAtPropagation(predSign, eqLiterals,TruthPropagator.getTruths(eqLiterals,modelStack),this) : CONFLICT;
+        if(undefined != 0) {
+            blockMe = true;
+            Conflict conflict = modelStack.makeTrue(undefined*sign,
+                            trackReasoning ? new InfPropagator(modelStack.sign(predicate), eqLiterals,TruthPropagator.getTruths(eqLiterals,modelStack), undefined*sign,this) : null,trueLiterals);
+            blockMe = false;
+            return conflict;}
+        return null; // some literals may be left undefined.
     }
 
     /**
@@ -244,18 +201,16 @@ public abstract class TruthPropagator {
      * tracking is enabled, inference steps are preserved for derived literals and
      * conflicts.
      * <br>
-     * @param literal the undefined literal to test by propagation; must not be the
-     *                predicate represented by this propagator
-     * @param trueLiterals the collection to which newly proven true literals are added
+      * @param trueLiterals the collection to which newly proven true literals are added
      * @return a conflict if both truth values for the literal are contradictory, or
      *         null if propagation succeeds without deriving an immediate conflict
      */
-    public Conflict tryCases(int literal, IntArrayList trueLiterals) {
-        assert modelStack.isUndefined(literal);
-        IntArrayList posDerived = new IntArrayList(new int[]{literal});
+    public Conflict tryCases(IntArrayList trueLiterals) {
+        assert modelStack.isUndefined(predicate);
+        IntArrayList posDerived = new IntArrayList(new int[]{});
         InferenceStep[] posSteps = null; InferenceStep[] negSteps = null;
         modelStack.pushModel();
-        Conflict posConflict = modelStack.makeTrue(literal, null,posDerived);
+        Conflict posConflict = modelStack.makeTrue(predicate, null,posDerived);
         if(posConflict == null && singleModelSearch) { // just one model is sufficient
             modelStack.popModel();
             for(int lit: posDerived) modelStack.makeTrue(lit, null);
@@ -266,9 +221,9 @@ public abstract class TruthPropagator {
                 posSteps[i] = modelStack.getInferenceStep(posDerived.getInt(i));}}
         modelStack.popModel();
 
-        IntArrayList negDerived = new IntArrayList(new int[]{-literal});
+        IntArrayList negDerived = new IntArrayList(new int[]{});
         modelStack.pushModel();
-        Conflict negConflict = modelStack.makeTrue(-literal, null, negDerived);
+        Conflict negConflict = modelStack.makeTrue(-predicate, null, negDerived);
         if(negConflict == null && singleModelSearch) { // just one model is sufficient
             modelStack.popModel();
             for(int lit: negDerived) modelStack.makeTrue(lit, null);
@@ -279,7 +234,7 @@ public abstract class TruthPropagator {
                 negSteps[i] = modelStack.getInferenceStep(negDerived.getInt(i));}}
         modelStack.popModel();
         if(posConflict != null && negConflict != null) // contradiction
-            return trackReasoning ? new ConflictTrueFalse(literal, posConflict, negConflict) : CONFLICT;
+            return trackReasoning ? new ConflictTrueFalse(predicate, posConflict, negConflict) : CONFLICT;
         if(posConflict == null && negConflict == null) { // commonly derived literals become true
             for(int i = 0; i < posDerived.size(); ++i) {
                 int derivedLiteral = posDerived.getInt(i);
@@ -288,9 +243,9 @@ public abstract class TruthPropagator {
                     trueLiterals.add(derivedLiteral);}}
             return null;}
         if(posConflict == null)  { // only -literal causes contradiction
-            makeTrue(literal,posDerived,negConflict,trueLiterals,posSteps); return null;}
+            makeTrue(predicate,posDerived,negConflict,trueLiterals,posSteps); return null;}
         if(negConflict == null)  { // only +literal causes contradiction
-            makeTrue(-literal,negDerived,posConflict,trueLiterals,negSteps);}
+            makeTrue(-predicate,negDerived,posConflict,trueLiterals,negSteps);}
          return null;}
 
     /**
@@ -309,7 +264,7 @@ public abstract class TruthPropagator {
      */
     private void makeTrue(int literal, IntArrayList derivedLiterals, Conflict conflict,
                           IntArrayList trueLiterals, InferenceStep[] inferenceSteps) {
-         modelStack.makeTrue(literal,trackReasoning ? new InfConflict(literal, conflict) : null);
+        modelStack.makeTrue(literal,trackReasoning ? new InfConflict(literal, conflict) : null);
         trueLiterals.add(literal);
         for(int i = 0; i < derivedLiterals.size(); ++i) {
             int derivedLiteral = derivedLiterals.getInt(i);

@@ -1,5 +1,6 @@
 package Algorithms.Propagators.OrPropagators;
 
+import Algorithms.Propagators.InfPropagator;
 import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
@@ -59,29 +60,40 @@ public class OrPropagator extends TruthPropagator {
      * @return a conflict if propagation detects an inconsistency; otherwise
      *         {@code null}
      */
-    protected Conflict propagatePosPredicate(IntArrayList trueLiterals) {
-        assert(modelStack.isTrue(predicate));
-        return propagateDisjunctively(1,trueLiterals);}
+    @Override
+    protected Conflict propagatePredicate(IntArrayList trueLiterals) {
+        assert(!modelStack.isUndefined(predicate));
+        return modelStack.isTrue(predicate) ?
+                propagateDisjunctively(1,trueLiterals) :
+                propagateConjunctively(-1,trueLiterals);}
 
 
     /**
-     * Propagates truth assignments on the right side of the disjunction when the
-     * left side predicate is known to be false.
-     *<br>
-     * Since a false disjunction requires every right side literal to be false, this
-     * method checks each right side literal for consistency. If a literal is already
-     * true, a conflict is reported. If a literal is undefined, its negation is made
-     * true and recorded in the supplied collection of newly true literals.
+     * Propagates truth assignments from the right-hand side of the represented
+     * equivalence to the left-hand predicate.
      *
-     * @param trueLiterals the collection to which negated right side literals made
-     *                     true during propagation are added
-     * @return a conflict if propagation detects an inconsistency; otherwise
-     *         {@code null}
+     * @param trueLiterals collects the newly assigned true literals.
+     * @return a conflict if propagation detects an inconsistent assignment, or null
+     *         if no conflict is found
      */
-    protected Conflict propagateNegPredicate(IntArrayList trueLiterals) {
-        assert(modelStack.isFalse(predicate));
-        return propagateConjunctively(-1,trueLiterals);}
-
+    @Override
+    protected Conflict propagateEqLiterals(IntArrayList trueLiterals) {
+        if (!modelStack.isUndefined(predicate)) return propagatePredicate(trueLiterals);
+        for(int literal : eqLiterals) {
+            switch(modelStack.sign(literal)) {
+                case -1: continue;
+                case 0: return null;
+                case 1: { // one true literal forces the predicate to be true.
+                    blockMe = true;
+                    Conflict conflict = modelStack.makeTrue(predicate,
+                            trackReasoning ? new InfPropagator(0, eqLiterals, TruthPropagator.getTruths(eqLiterals,modelStack), predicate, this) : null, trueLiterals);
+                    blockMe = false;
+                    return conflict;}}}
+        blockMe = true; // all literals are false, so the predicate must be false.
+        Conflict conflict = modelStack.makeTrue(-predicate,
+                trackReasoning ? new InfPropagator(0, eqLiterals, TruthPropagator.getTruths(eqLiterals,modelStack), -predicate, this) : null, trueLiterals);
+        blockMe = false;
+        return conflict;}
 
 
 

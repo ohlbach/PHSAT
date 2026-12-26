@@ -93,8 +93,8 @@ public class ModelStack {
      * Arrays of previously popped levels are reused.
      */
     public void pushModel() {
-        if(level == modelStack.size()) modelStack.add(currentModel );
-        else modelStack.set(level,currentModel);
+        if(level < modelStack.size()) modelStack.set(level,currentModel);
+        else modelStack.add(currentModel);
         currentModel =  Arrays.copyOf(currentModel, modelSize);
         ++level;}
 
@@ -103,9 +103,7 @@ public class ModelStack {
      * The modelStack itself is not modified in order to reuse the storage space.*/
     public void popModel() {
         assert level > 0;
-        currentModel = modelStack.get(level-1);
-        popPropagators();
-        --level;}
+        currentModel = modelStack.get(--level);}
 
     /** sets the bit pair at the given predicate to the given value.
      *
@@ -143,7 +141,7 @@ public class ModelStack {
      * @return a conflict if propagation detects an inconsistency, otherwise null
      */
     public Conflict makeTrue(int literal, InferenceStep inferenceStep, IntArrayList trueLiterals) {
-        int predicate = Math.abs(literal);
+         int predicate = Math.abs(literal);
         assert isUndefined(predicate);
         set(predicate, literal > 0 ? 3 : 2);
         if(trackReasoning) inferenceSteps[predicate] = inferenceStep;
