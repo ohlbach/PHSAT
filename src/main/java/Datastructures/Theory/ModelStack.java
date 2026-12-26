@@ -163,11 +163,6 @@ public class ModelStack {
         if(trackReasoning && inferenceStep != null) inferenceSteps[Math.abs(literal)] = inferenceStep;
     }
 
-    public Conflict makeTrue(int literal) {
-        assert isUndefined(literal);
-        set(Math.abs(literal), literal > 0 ? 3 : 2);
-        return null;
-    }
 
     /**
      * Determines whether the specified literal is true in the current model.

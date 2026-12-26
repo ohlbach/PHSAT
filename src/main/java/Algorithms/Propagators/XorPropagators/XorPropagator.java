@@ -58,7 +58,18 @@ public class XorPropagator extends TruthPropagator {
     }
 
 
-
+    /**
+     * Propagates the current truth assignment of the XOR predicate to its operand literals.
+     * If the predicate and both operands are already assigned incompatibly with the XOR
+     * equivalence, a conflict is returned. If exactly one operand is assigned, the other
+     * operand is assigned to the value required by the predicate. If both operands are
+     * undefined and model extension is enabled, this method attempts to find and commit
+     * a consistent assignment for both operands.
+     *
+     * @param trueLiterals the collection to which newly assigned true literals are added
+     * @return a conflict if the predicate assignment cannot be satisfied by the operand
+     *         assignments, or null if propagation succeeds or no propagation is possible
+     */
     protected Conflict propagatePredicate(IntArrayList trueLiterals) {
         assert !modelStack.isUndefined(predicate);
         if(blockMe) return null;
@@ -78,6 +89,24 @@ public class XorPropagator extends TruthPropagator {
                     trackReasoning ? new InfPropagator(sign, eqLiterals, new int[]{sign1, sign2}, literal, this) : null, trueLiterals);
             blockMe = false;
             return conflict;}
+
+        // both literals are undefined. We try to find a consistent model extension
+        if(modelStack.extendModel) {
+            for(int i = 1; i >= -1; i -=2) {
+                if(sign == 1) {sign1 = i; sign2 = -i;} // predicate true: opposite signs
+                else          {sign1 = i; sign2 = i;}  // predicate false: same signs
+                modelStack.push();
+                trueLiterals = new IntArrayList(new int[]{sign1*literal1, sign2*literal2});
+                modelStack.makeTrue(sign1*literal1, null);
+                modelStack.makeTrue(sign2*literal2, null);
+                Conflict conflict1 = modelStack.propagate(sign1*literal1, trueLiterals);
+                Conflict conflict2 = modelStack.propagate(sign2*literal2, trueLiterals);
+                modelStack.pop();
+                if(conflict1 == null && conflict2 == null) {
+                    for(int literal : trueLiterals)
+                        modelStack.makeTrue(literal, null);
+                    return null;}}
+            return CONFLICT;} // both potential models are inconsistent. Should not happen.
         return null;}
 
     /**

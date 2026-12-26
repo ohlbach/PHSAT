@@ -100,19 +100,40 @@ public abstract class TruthPropagator {
     protected abstract Conflict propagatePredicate(IntArrayList trueLiterals);
     protected abstract Conflict propagateEqLiterals(IntArrayList trueLiterals);
 
+    /**
+     * Attempts to extend the current model by assigning a truth value to this propagator's
+     * predicate when it is currently undefined. The positive assignment is tested first in
+     * a temporary model; if it is consistent, the assignment and all literals forced by its
+     * propagation are committed to the current model. If the positive assignment conflicts,
+     * the negative assignment is tested and a combined conflict is produced when both
+     * alternatives are contradictory.
+     *
+     * @return the resulting conflict if no consistent extension can be established, or
+     *         {@code null} if the model was extended successfully or the predicate was
+     *         already defined
+     */
     public Conflict extendModel() {
         if(modelStack.isUndefined(predicate)) {
+            IntArrayList trueLiterals = new IntArrayList();
             modelStack.pushModel();
-            Conflict posConflict = modelStack.makeTrue(predicate);
+            Conflict posConflict = modelStack.makeTrue(predicate,null,trueLiterals);
             modelStack.popModel();
+            if(posConflict == null) {
+                modelStack.makeTrue(predicate,null);
+                for(int literal : trueLiterals) modelStack.makeTrue(literal,null);
+                return null;}
             modelStack.pushModel();
-            Conflict negConflict = modelStack.makeTrue(-predicate);
+            trueLiterals.clear();
+            Conflict negConflict = modelStack.makeTrue(-predicate,null,trueLiterals);
             modelStack.popModel();
-        }}
+            if(posConflict == null) {
+                modelStack.makeTrue(-predicate,null);
+                for(int literal : trueLiterals) modelStack.makeTrue(literal,null);
+                return null;}
+            return new ConflictTrueFalse(predicate,posConflict,negConflict);}
+        return null;}
 
-    public boolean isSatisfied() {
-        return true;
-    }
+    public abstract boolean isSatisfied();
 
     /**
      * Propagates all equivalent literals conjunctively under the supplied sign.
