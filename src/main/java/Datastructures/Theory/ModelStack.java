@@ -34,11 +34,13 @@ public class ModelStack {
     private final int modelSize; // (predicates/32)+1
     //** the recursion level */
     private int level = 0;
-    /** optionall a symbol table */
+    /** optionally a symbol table */
     public Symboltable symboltable;
+    /** if extendModel is true then the model is extended to satisfy the equivalences. */
+    public boolean extendModel = false;
     /** if true then the reasoning steps are stored */
     public boolean trackReasoning;
-    /** if non-null then  the reasoning steps are protocolled */
+    /** if non-null then  the reasoning steps are printed */
     public Consumer<String> monitor;
     /** the stack of models */
     private final ArrayList<long[]> modelStack = new ArrayList<>();
@@ -164,6 +166,7 @@ public class ModelStack {
     public Conflict makeTrue(int literal) {
         assert isUndefined(literal);
         set(Math.abs(literal), literal > 0 ? 3 : 2);
+        return null;
     }
 
     /**
@@ -327,6 +330,41 @@ public class ModelStack {
         currentPropagators = newPropagators;}
 
 
+    /**
+     * Extends the current model by invoking matching truth propagators.
+     *
+     * Enables model extension and iterates over the current propagators, calling for
+     * each propagator the extendModel() method.
+     * <br>
+     * The extendModel flag is set to true such that the propagator actually do model extension.
+     *
+     * @return the first conflict encountered during model extension, or null if no
+     *         conflict occurs or the propagator stack is unavailable
+     */
+    public Conflict extendModel() {
+        if(currentPropagators == null) return null;
+        extendModel = true;
+        Conflict conflict;
+        for(Map.Entry<Integer, ArrayList<TruthPropagator>> entry : currentPropagators.entrySet()) {
+            for(TruthPropagator propagator: entry.getValue()) {
+                if(Math.abs(entry.getKey()) == propagator.predicate) {
+                        conflict = propagator.extendModel();
+                        if(conflict != null) return conflict;}}}
+        return null;}
+
+    /**
+     * Checks the current propagators for a matching propagator that is not satisfied.
+     *
+     * @return the first matching unsatisfied truth propagator, or {@code null} if no such propagator is found or the propagator stack is unavailable
+     */
+    public TruthPropagator isSatisfied() {
+        if(currentPropagators == null) return null;
+        for(Map.Entry<Integer, ArrayList<TruthPropagator>> entry : currentPropagators.entrySet()) {
+            for(TruthPropagator propagator: entry.getValue()) {
+                if(Math.abs(entry.getKey()) == propagator.predicate) {
+                    if(!propagator.isSatisfied()); return propagator;}}}
+        return null;}
+
 
     /**  generates the model as a string.
      *
@@ -338,6 +376,23 @@ public class ModelStack {
             if(value > 1) {
                 if(!st.isEmpty()) st.append(",");
                 st.append(Symboltable.toString(value == 3 ? predicate:-predicate,symboltable));}}
+        return st.toString();
+    }
+
+    /**
+     * Returns a newline-separated string representation of the current truth propagators
+     * whose predicate matches the absolute value of their associated entry key.
+     *
+     * @return the formatted propagator descriptions, or an empty string if no propagator
+     * stack is available
+     */
+    public String toStringPropagators() {
+        if(currentPropagators == null) return "";
+        StringBuilder st = new StringBuilder();
+        for(Map.Entry<Integer, ArrayList<TruthPropagator>> entry : currentPropagators.entrySet()) {
+            for(TruthPropagator propagator: entry.getValue()) {
+                if(Math.abs(entry.getKey()) == propagator.predicate) {
+                    st.append(propagator.toString()).append("\n");}}}
         return st.toString();
     }
 

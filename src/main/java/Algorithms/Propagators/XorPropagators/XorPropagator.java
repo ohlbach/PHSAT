@@ -104,6 +104,22 @@ public class XorPropagator extends TruthPropagator {
             return conflict;}
         return null;}
 
-
+    /**
+     * Determines whether the current assignments satisfy the represented XOR equivalence.
+     * The equivalence is satisfied when the predicate is true and the operand literals have
+     * opposite truth signs, or when the predicate is false and the operand literals have the
+     * same truth sign. If the predicate or either operand is undefined, the equivalence is
+     * not considered satisfied.
+     *
+     * @return true if the current model satisfies the XOR equivalence, otherwise false
+     */
+    @Override
+    public boolean isSatisfied() {
+        int sign1 = modelStack.sign(literal1);
+        int sign2 = modelStack.sign(literal2);
+        switch(modelStack.sign(predicate)) {
+            case 1:  return sign1 != 0 && sign1 == -sign2;
+            case -1: return sign1 != 0 && sign1 == sign2;}
+        return false;}
 
 }

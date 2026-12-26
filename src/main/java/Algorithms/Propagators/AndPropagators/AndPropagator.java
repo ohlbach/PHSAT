@@ -113,11 +113,32 @@ public class AndPropagator extends TruthPropagator {
         return conflict;}
 
     /**
-     * Returns a string representation of this equivalence using the specified symbol table
-     * to resolve the predicate and literal symbols.
+     * Determines whether the represented equivalence between the predicate and the
+     * conjunction of literals is satisfied by the current model. The equivalence is
+     * satisfied when the predicate is true and all conjunction literals are true, or
+     * when the predicate is false and at least one conjunction literal is false.
+     * Undefined predicate values, or insufficient literal assignments to establish
+     * satisfaction, result in false.
      *
-     * @return a string representation of this equivalence
+     * @return true if the current model satisfies this propagator's equivalence, otherwise false
      */
+    @Override
+    public boolean isSatisfied() {
+        switch(modelStack.sign(predicate)) {
+            case 1:
+                for(int literal : eqLiterals) if(!modelStack.isTrue(literal)) return false;
+                return true;
+            case -1:
+                for(int literal : eqLiterals) if(modelStack.isFalse(literal)) return true;
+                return false;
+            default: return false;}}
+
+        /**
+         * Returns a string representation of this equivalence using the specified symbol table
+         * to resolve the predicate and literal symbols.
+         *
+         * @return a string representation of this equivalence
+         */
     public String toString() {
         return toString(eqLiterals);}
 

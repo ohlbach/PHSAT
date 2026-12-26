@@ -95,7 +95,24 @@ public class OrPropagator extends TruthPropagator {
         blockMe = false;
         return conflict;}
 
-
+    /**
+     * Determines whether the represented disjunction equivalence is satisfied in the
+     * current model.
+     *
+     * @return true if the predicate is true and at least one equivalent literal is true,
+     *         or if the predicate is false and all equivalent literals are false;
+     *         otherwise false
+     */
+    @Override
+    public boolean isSatisfied() {
+        switch(modelStack.sign(predicate)) {
+            case 1:
+                for(int literal : eqLiterals) if(modelStack.isTrue(literal)) return true;
+                return false;
+            case -1:
+                for(int literal : eqLiterals) if(!modelStack.isFalse(literal)) return false;
+                return true;
+            default: return false;}}
 
     /**
      * Returns a string representation of this equivalence

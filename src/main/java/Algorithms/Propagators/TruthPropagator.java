@@ -108,8 +108,12 @@ public abstract class TruthPropagator {
             modelStack.pushModel();
             Conflict negConflict = modelStack.makeTrue(-predicate);
             modelStack.popModel();
-        }
+        }}
+
+    public boolean isSatisfied() {
+        return true;
     }
+
     /**
      * Propagates all equivalent literals conjunctively under the supplied sign.
      * <br>
