@@ -3,7 +3,6 @@ package Algorithms.Propagators;
 import Datastructures.Symboltable;
 import Datastructures.Theory.ModelStack;
 import InferenceSteps.Conflict;
-import InferenceSteps.InfConflict;
 import InferenceSteps.InferenceStep;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
@@ -67,8 +66,6 @@ public abstract class TruthPropagator {
     public String connective;
     protected boolean blockMe = false;
 
-    protected boolean singleModelSearch = false;
-
     /**
      * Creates a truth propagator for the specified predicate and registers it with the
      * associated model stack. The registered propagator dispatches to the positive or
@@ -89,31 +86,30 @@ public abstract class TruthPropagator {
         this.sourceStep = sourceStep;
         this.monitor = modelStack.monitor;
         this.symboltable = modelStack.symboltable;
-        modelStack.addTruthPropagator(predicate, this::propagatePredicate);
+        modelStack.addTruthPropagator(predicate, this);
         for(int literal : eqLiterals)
-            modelStack.addTruthPropagator(literal, this::propagateEqLiterals);
+            modelStack.addTruthPropagator(literal, this);
     }
 
-    /**
-     * Propagates truth for a newly created propagator.<br>
-     * If one of the literals has already been assigned truth, the propagator is
-     * activated and propagation proceeds.
-     *
-     * @param trueLiterals collects the newly assigned true literals.
-     * @return a detected conflict resulting from propagation, or {@code null} if
-     *         propagation completes without conflict
-     */
-    public Conflict propagateActivate(IntArrayList trueLiterals) {
-        switch (modelStack.sign(predicate)) {
-            case 1: return propagatePredicate(trueLiterals);
-            case -1: return propagatePredicate(trueLiterals);
-            default: return propagateEqLiterals(trueLiterals);}}
-
+    public Conflict propagate(int literal, IntArrayList trueLiterals) {
+        if(Math.abs(literal) == predicate || modelStack.isUndefined(predicate))
+            return propagatePredicate(trueLiterals);
+        else return propagateEqLiterals(trueLiterals);
+    }
 
     protected abstract Conflict propagatePredicate(IntArrayList trueLiterals);
     protected abstract Conflict propagateEqLiterals(IntArrayList trueLiterals);
 
-
+    public Conflict extendModel() {
+        if(modelStack.isUndefined(predicate)) {
+            modelStack.pushModel();
+            Conflict posConflict = modelStack.makeTrue(predicate);
+            modelStack.popModel();
+            modelStack.pushModel();
+            Conflict negConflict = modelStack.makeTrue(-predicate);
+            modelStack.popModel();
+        }
+    }
     /**
      * Propagates all equivalent literals conjunctively under the supplied sign.
      * <br>
@@ -188,7 +184,7 @@ public abstract class TruthPropagator {
     }
 
     /**
-     * Checks an undefined literal by temporarily propagating both possible truth values.
+     * Checks a newly defined propagator by temporarily propagating both possible truth values for the predicate.
      * <br>
      * If both assignments lead to conflicts, a conflict is returned. If neither assignment
      * conflicts, literals derived in common by both assignments are made true. If exactly
@@ -196,81 +192,51 @@ public abstract class TruthPropagator {
      * literals are propagated. When reasoning tracking is enabled, inference steps are
      * preserved for derived literals and conflicts.
      * <br>
-     * If single model search is enabled, the first assignment that does not lead to a
-     * conflict is made true and its derived literals are propagated. When reasoning
-     * tracking is enabled, inference steps are preserved for derived literals and
-     * conflicts.
-     * <br>
-      * @param trueLiterals the collection to which newly proven true literals are added
+     * This method should be called immediately after a propgator has been created.<br>
+     * It makes sure that consequencs which are internal in the equivalences are detected.
+     *
+     * @param trueLiterals the collection to which newly proven true literals are added
      * @return a conflict if both truth values for the literal are contradictory, or
      *         null if propagation succeeds without deriving an immediate conflict
      */
-    public Conflict tryCases(IntArrayList trueLiterals) {
+    public Conflict deriveInternalConsequences(IntArrayList trueLiterals) {
         assert modelStack.isUndefined(predicate);
         IntArrayList posDerived = new IntArrayList(new int[]{});
+        IntArrayList negDerived = new IntArrayList(new int[]{});
         InferenceStep[] posSteps = null; InferenceStep[] negSteps = null;
         modelStack.pushModel();
-        Conflict posConflict = modelStack.makeTrue(predicate, null,posDerived);
-        if(posConflict == null && singleModelSearch) { // just one model is sufficient
-            modelStack.popModel();
-            for(int lit: posDerived) modelStack.makeTrue(lit, null);
-            return null;}
+        Conflict posConflict = modelStack.makeTrue(predicate, new InfAssumed(1,eqLiterals, TruthPropagator.getTruths(eqLiterals,modelStack),predicate ,this),posDerived);
         if(posConflict == null && trackReasoning) { // save inference steps before pop
             posSteps = new InferenceStep[posDerived.size()];
             for(int i = 0; i < posDerived.size(); i++) {
                 posSteps[i] = modelStack.getInferenceStep(posDerived.getInt(i));}}
         modelStack.popModel();
-
-        IntArrayList negDerived = new IntArrayList(new int[]{});
         modelStack.pushModel();
-        Conflict negConflict = modelStack.makeTrue(-predicate, null, negDerived);
-        if(negConflict == null && singleModelSearch) { // just one model is sufficient
-            modelStack.popModel();
-            for(int lit: negDerived) modelStack.makeTrue(lit, null);
-            return null;}
+        Conflict negConflict = modelStack.makeTrue(-predicate, new InfAssumed(1,eqLiterals, TruthPropagator.getTruths(eqLiterals,modelStack),-predicate ,this),negDerived);
         if(negConflict == null && trackReasoning) { // save inference steps before pop
             negSteps = new InferenceStep[negDerived.size()];
             for(int i = 0; i < negDerived.size(); i++) {
                 negSteps[i] = modelStack.getInferenceStep(negDerived.getInt(i));}}
         modelStack.popModel();
-        if(posConflict != null && negConflict != null) // contradiction
-            return trackReasoning ? new ConflictTrueFalse(predicate, posConflict, negConflict) : CONFLICT;
-        if(posConflict == null && negConflict == null) { // commonly derived literals become true
+
+        if(posConflict != null && negConflict != null) return new ConflictTrueFalse(predicate,posConflict,negConflict);
+        if(posConflict == null && negConflict == null) { // commonly derived literals are made true
             for(int i = 0; i < posDerived.size(); ++i) {
                 int derivedLiteral = posDerived.getInt(i);
                 if(negDerived.contains(derivedLiteral)) {
-                    modelStack.makeTrue(derivedLiteral, trackReasoning ?  posSteps[i] : null, trueLiterals);
-                    trueLiterals.add(derivedLiteral);}}
+                    trueLiterals.add(derivedLiteral);
+                    modelStack.makeTrue(derivedLiteral, trackReasoning ?  posSteps[i] : null);}}
             return null;}
-        if(posConflict == null)  { // only -literal causes contradiction
-            makeTrue(predicate,posDerived,negConflict,trueLiterals,posSteps); return null;}
-        if(negConflict == null)  { // only +literal causes contradiction
-            makeTrue(-predicate,negDerived,posConflict,trueLiterals,negSteps);}
+        if(posConflict == null)  { // -predicate is refuted, +predicate must be true.
+            trueLiterals.add(predicate); trueLiterals.addAll(posDerived);
+            modelStack.makeTrue(predicate,
+                    trackReasoning ? new InfRefuted(-predicate,negConflict):null);
+            return null;}
+        if(negConflict == null)  { // +predicate is refuted, -predicate must be true.
+            trueLiterals.add(-predicate); trueLiterals.addAll(negDerived);
+            modelStack.makeTrue(-predicate,trackReasoning ? new InfRefuted(predicate,posConflict):null);}
          return null;}
 
-    /**
-     * Marks the specified literal and all derived literals as true in the model stack,
-     * records the newly true literals, and attaches reasoning information when available.
-     * The primary literal is associated with a conflict-based inference reason when
-     * reasoning tracking is enabled. Derived literals are associated with the
-     * corresponding inference steps if they are provided.
-     *
-     * @param literal the literal to mark as true
-     * @param derivedLiterals the literals derived from the assignment and to be marked true
-     * @param conflict the conflict used to build the inference reason for the primary literal
-     * @param trueLiterals the collection to which the newly true literals are added
-     * @param inferenceSteps the inference steps for the derived literals, or null if no
-     *                       inference steps should be attached
-     */
-    private void makeTrue(int literal, IntArrayList derivedLiterals, Conflict conflict,
-                          IntArrayList trueLiterals, InferenceStep[] inferenceSteps) {
-        modelStack.makeTrue(literal,trackReasoning ? new InfConflict(literal, conflict) : null);
-        trueLiterals.add(literal);
-        for(int i = 0; i < derivedLiterals.size(); ++i) {
-            int derivedLiteral = derivedLiterals.getInt(i);
-            modelStack.makeTrue(derivedLiteral,inferenceSteps != null ? inferenceSteps[i] : null);
-            trueLiterals.add(derivedLiteral);}
-    }
 
     /**
      * Returns the current truth status for each specified literal in the model stack.

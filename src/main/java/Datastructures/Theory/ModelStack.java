@@ -1,5 +1,6 @@
 package Datastructures.Theory;
 
+import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Symboltable;
 import InferenceSteps.Conflict;
 import InferenceSteps.InferenceStep;
@@ -10,7 +11,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /** maintains a stack of models.
  * Each model is stored as pairs of bits (values 0..3) in a long[] array.
@@ -45,9 +45,9 @@ public class ModelStack {
     /** the current model */
     private long[] currentModel;
     /** the stack of propagator functions */
-    private ArrayList<HashMap<Integer, ArrayList<Function<IntArrayList, Conflict>>>> propagatorStack = null;
+    private ArrayList<HashMap<Integer, ArrayList<TruthPropagator>>> propagatorStack = null;
     /** maps predicates to lists of propagator functions */
-    private HashMap<Integer, ArrayList<Function<IntArrayList, Conflict>>> currentPropagators = null;
+    private HashMap<Integer, ArrayList<TruthPropagator>> currentPropagators = null;
     /** optionally stores the inference steps */
     private InferenceStep[] inferenceSteps = null;
 
@@ -161,6 +161,11 @@ public class ModelStack {
         if(trackReasoning && inferenceStep != null) inferenceSteps[Math.abs(literal)] = inferenceStep;
     }
 
+    public Conflict makeTrue(int literal) {
+        assert isUndefined(literal);
+        set(Math.abs(literal), literal > 0 ? 3 : 2);
+    }
+
     /**
      * Determines whether the specified literal is true in the current model.
      * False as result may also indicate that the literal is undefined.
@@ -229,9 +234,9 @@ public class ModelStack {
      * @param propagator the function to run for propagation, receiving the accumulated true literals
      *                   and returning a conflict when propagation fails
      */
-    public void addTruthPropagator(int literal, Function<IntArrayList, Conflict> propagator) {
+    public void addTruthPropagator(int literal, TruthPropagator propagator) {
         int predicate = Math.abs(literal);
-        ArrayList<Function<IntArrayList, Conflict>> list;
+        ArrayList<TruthPropagator> list;
         if(propagatorStack == null) {
             propagatorStack = new ArrayList<>();
             for(int lev = 0; lev < level; lev++) propagatorStack.add(null);
@@ -261,10 +266,10 @@ public class ModelStack {
      */
     public Conflict propagate(int literal, IntArrayList trueLiterals) {
         if(propagatorStack == null || currentPropagators == null) return null;
-        ArrayList<Function<IntArrayList, Conflict>> propagators = currentPropagators.get(Math.abs(literal));
+        ArrayList<TruthPropagator> propagators = currentPropagators.get(Math.abs(literal));
         if(propagators == null) return null;
-        for(Function<IntArrayList, Conflict> propagator : propagators) {
-            Conflict conflict = propagator.apply(trueLiterals);
+        for(TruthPropagator propagator : propagators) {
+            Conflict conflict = propagator.propagate(literal,trueLiterals);
             if(conflict != null) return conflict;}
         return null;}
 
@@ -311,15 +316,14 @@ public class ModelStack {
             if(propagatorStack.size() <= level) propagatorStack.add(null);
             else propagatorStack.set(level,null);
             return;}
-        HashMap<Integer, ArrayList<Function<IntArrayList, Conflict>>>
-                newPropagators = (HashMap<Integer, ArrayList<Function<IntArrayList, Conflict>>>)
+        HashMap<Integer, ArrayList<TruthPropagator>>
+                newPropagators = (HashMap<Integer, ArrayList<TruthPropagator>>)
                 currentPropagators.clone();
         if(propagatorStack.size() <= level) propagatorStack.add(newPropagators);
         else propagatorStack.set(level,newPropagators);
-        for(Map.Entry<Integer, ArrayList<Function<IntArrayList, Conflict>>> entry :
+        for(Map.Entry<Integer, ArrayList<TruthPropagator>> entry :
                 currentPropagators.entrySet())
-            newPropagators.put(entry.getKey(),
-                    (ArrayList<Function<IntArrayList, Conflict>>) entry.getValue().clone());
+            newPropagators.put(entry.getKey(),(ArrayList<TruthPropagator>) entry.getValue().clone());
         currentPropagators = newPropagators;}
 
 

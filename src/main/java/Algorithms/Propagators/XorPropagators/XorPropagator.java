@@ -1,7 +1,6 @@
 package Algorithms.Propagators.XorPropagators;
 
 import Algorithms.Propagators.ConflictAtPropagation;
-import Algorithms.Propagators.ConflictTrueFalse;
 import Algorithms.Propagators.InfPropagator;
 import Algorithms.Propagators.TruthPropagator;
 import Datastructures.Theory.ModelStack;
@@ -58,72 +57,6 @@ public class XorPropagator extends TruthPropagator {
         this.literal2 = literal2;
     }
 
-
-    /**
-     * Searches for truth assignments that can be derived by comparing the consequences of
-     * two complementary assignments for the operand literals. Each case is propagated
-     * tentatively, and any resulting conflict is used to determine whether the opposite
-     * case must hold or whether both cases make the predicate inconsistent.
-     *
-     * @param sign1 the sign to apply to the first operand literal for the first tentative case
-     * @param sign2 the sign to apply to the second operand literal for the first tentative case
-     * @param trueLiterals the collection to which newly inferred true literals are added
-     * @return a conflict if both complementary cases are inconsistent, or {@code null} if no conflict is found or propagation commits inferred truths
-     */
-    private Conflict tryBothCases(int sign1, int sign2, IntArrayList trueLiterals) {
-        if(modelStack.truthPropagatorsSize(literal1) <= 1 || modelStack.truthPropagatorsSize(literal2) <= 1)
-            return null;
-        ready[0] = false;
-        IntArrayList internalTrueLiterals1 = new IntArrayList(new int[]{sign1*literal1,sign2*literal2});
-        Conflict conflict1 = tryCase(sign1*literal1, sign2*literal2, trueLiterals,internalTrueLiterals1);
-        if(ready[0]) return null; // singleModelSearch
-        IntArrayList internalTrueLiterals2 = new IntArrayList(new int[]{-sign1*literal1,-sign2*literal2});
-        Conflict conflict2 = tryCase(-sign1*literal1, -sign2*literal2,trueLiterals, internalTrueLiterals2);
-        if(ready[0]) return null; // singleModelSearch
-
-        if(conflict1 != null && conflict2 != null)  return new ConflictTrueFalse(predicate, conflict1, conflict2);
-        if(conflict1 == null && conflict2 == null) {
-            for(int literal : internalTrueLiterals1) {
-                if(internalTrueLiterals2.contains(literal)) {
-                    trueLiterals.add(literal);  // commonly derived literals are made true.
-                    modelStack.makeTrue(literal,null);}}
-            return null;}
-        // just one case is true
-        IntArrayList internalTrueLiterals = (conflict1 == null) ? internalTrueLiterals1 : internalTrueLiterals2;
-        trueLiterals.addAll(internalTrueLiterals);
-        for(int literal : internalTrueLiterals) modelStack.makeTrue(literal,null);
-        return null;}
-
-    /**
-     * Tests whether assigning the two specified literals to true leads to a conflict in a
-     * temporary model. The assignments are propagated in that temporary model and then
-     * discarded. If propagation finds a conflict, the conflict is returned. If no conflict
-     * is found and single-model search is active, the internally inferred literals are
-     * committed to the current model, added to the provided collection of true literals,
-     * and the propagator is marked as ready.
-     *
-     * @param literal1 the first literal to tentatively assign as true
-     * @param literal2 the second literal to tentatively assign as true
-     * @param trueLiterals the collection to which committed inferred true literals are added
-     * @param internalTrueLiterals the collection used to store literals inferred during the temporary propagation
-     * @return the detected conflict, or {@code null} if the tentative assignments and propagation do not produce a conflict
-     */
-    private Conflict tryCase(int literal1, int literal2, IntArrayList trueLiterals, IntArrayList internalTrueLiterals) {
-        modelStack.pushModel();
-        modelStack.makeTrue(literal1,null);
-        modelStack.makeTrue(literal2,null);
-        Conflict conflict1 = modelStack.propagate(literal1,internalTrueLiterals);
-        Conflict conflict2 = modelStack.propagate(literal2,internalTrueLiterals);
-        modelStack.popModel();
-        if(conflict1 != null) return conflict1;
-        if(conflict2 != null) return conflict2;
-        if(singleModelSearch) {
-            for(int literal : internalTrueLiterals) {
-                if(!trueLiterals.contains(literal)) trueLiterals.add(literal);
-                modelStack.makeTrue(literal,null);}
-            ready[0] = true;
-            return null;}
-        return null;}
 
 
     protected Conflict propagatePredicate(IntArrayList trueLiterals) {
